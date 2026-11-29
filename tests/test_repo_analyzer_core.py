@@ -4,8 +4,7 @@ from pathlib import Path
 
 import pytest
 from helpers import write
-
-from repo_analyzer import FilterOptions, discover, filter_repo, read_text
+from repo_analyzer import FilterOptions, analyze_repository, discover, filter_repo, read_text
 
 
 def kept(result) -> set[str]:
@@ -430,3 +429,83 @@ def test_deepest_subproject_wins(tmp_path):
     root = _sp(d, "")
     assert "services/shared/util.py" in root.files
     assert "services/api/handlers.py" not in root.files
+
+# --- Phase 3: static code analysis ---
+
+
+def _analyze(tmp_path):
+    return analyze_repository(discover(filter_repo(tmp_path)))
+
+
+def _file_result(analysis, path: str):
+    for res in analysis.file_results:
+        if res.file_path == path:
+            return res
+    raise KeyError(path)
+
+
+def test_static_analysis_python_ast_and_risks(tmp_path):
+    code_content = """
+def sample_function():
+    return 42
+
+class SampleClass:
+    def method(self):
+        pass
+
+def risky_function(user_input):
+    return eval(user_input)
+"""
+    write(tmp_path, "main.py", code_content)
+    result = _analyze(tmp_path)
+
+    assert len(result.file_results) == 1
+    file_res = _file_result(result, "main.py")
+
+    fact_names = [fact.name for fact in file_res.ast_facts]
+    assert "sample_function" in fact_names
+    assert "SampleClass" in fact_names
+    assert "method" in fact_names
+    assert "risky_function" in fact_names
+
+    assert len(file_res.risks) == 1
+    assert file_res.risks[0].risk_type == "Dangerous Execution"
+
+
+def test_static_analysis_multi_language_integration(tmp_path):
+    write(tmp_path, "pyproject.toml", "[project]\nname = 'mono'\n")
+    write(tmp_path, "backend/service.py", "def run_py():\n    return 1\n")
+    write(tmp_path, "apps/web/package.json", '{"name": "web"}\n')
+    write(tmp_path, "apps/web/src/app.ts", "class WebApp {}\nfunction boot() { return eval('1+1'); }\n")
+    write(tmp_path, "services/jvm/pom.xml", "<project/>\n")
+    write(tmp_path, "services/jvm/Main.java", "public class Main {\n    public void run() {\n        Runtime.getRuntime().exec(\"ls\");\n    }\n}\n")
+    write(tmp_path, "native/CMakeLists.txt", "project(native)\n")
+    write(tmp_path, "native/core.cpp", "struct Engine {};\nint compute(int x) {\n    system(\"echo hi\");\n    return x;\n}\n")
+
+    result = _analyze(tmp_path)
+    analyzed_paths = {r.file_path for r in result.file_results}
+    assert analyzed_paths == {
+        "apps/web/src/app.ts",
+        "backend/service.py",
+        "native/core.cpp",
+        "services/jvm/Main.java",
+    }
+
+    ts_res = _file_result(result, "apps/web/src/app.ts")
+    assert {f.name for f in ts_res.ast_facts} >= {"WebApp", "boot"}
+    assert any(r.risk_type == "Dangerous Execution" for r in ts_res.risks)
+
+    java_res = _file_result(result, "services/jvm/Main.java")
+    assert {f.name for f in java_res.ast_facts} >= {"Main", "run"}
+    assert any(r.risk_type == "Command Injection" for r in java_res.risks)
+
+    cpp_res = _file_result(result, "native/core.cpp")
+    assert {f.name for f in cpp_res.ast_facts} >= {"Engine", "compute"}
+    assert any(r.risk_type == "Command Injection" for r in cpp_res.risks)
+
+
+def test_static_analysis_warns_when_no_supported_files(tmp_path):
+    write(tmp_path, "README.md", "# docs only\n")
+    result = _analyze(tmp_path)
+    assert result.file_results == []
+    assert any("No supported source files" in w for w in result.warnings)
