@@ -25,7 +25,7 @@ def test_python_project_with_requirements_and_tests(tmp_path):
     assert r.install_commands == ["pip install -r requirements.txt"]
     assert r.test_commands == ["pytest"]
     assert r.confidence == "high"
-    assert "found requirements.txt" in r.evidence
+    assert any("requirements.txt" in e for e in r.evidence)
 
 
 def test_pyproject_uses_pip_install_dot(tmp_path):

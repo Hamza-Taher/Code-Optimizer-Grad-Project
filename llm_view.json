@@ -1,0 +1,60 @@
+{
+  "handoff": {
+    "ready": true,
+    "runnable_sub_projects": [
+      "root"
+    ]
+  },
+  "languages": {
+    "Python": 2
+  },
+  "schema_version": "1.0",
+  "sub_projects": [
+    {
+      "confidence": "high",
+      "ecosystem": "python",
+      "evidence": [
+        {
+          "kind": "install_file_found",
+          "supports": true
+        },
+        {
+          "kind": "test_files_found",
+          "supports": true
+        },
+        {
+          "kind": "sandbox_install_ok",
+          "supports": true
+        },
+        {
+          "kind": "sandbox_tests_listed",
+          "supports": true
+        }
+      ],
+      "file_count": 3,
+      "id": "root",
+      "install_commands": [
+        "pip install -r requirements.txt"
+      ],
+      "languages": {
+        "Python": 2
+      },
+      "static": {
+        "classes": 0,
+        "functions": 2,
+        "python_files_analyzed": 2,
+        "risk_counts": {},
+        "syntax_error_files": 0
+      },
+      "test_commands": [
+        "pytest"
+      ],
+      "verification": {
+        "attempts": 1,
+        "status": "verified",
+        "tests_collected": 1
+      }
+    }
+  ],
+  "warning_count": 0
+}

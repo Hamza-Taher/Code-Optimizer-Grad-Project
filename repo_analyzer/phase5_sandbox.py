@@ -152,6 +152,7 @@ def _docker_run(
         "--tmpfs", "/tmp:rw,size=256m",
         "--pids-limit", str(opts.pids_limit),
         "--memory", opts.memory,
+        "--memory-swap", opts.memory,   # no extra swap: the memory limit is a real limit
         "--cpus", opts.cpus,
         "-e", "HOME=/tmp",
         "-e", "PIP_DISABLE_PIP_VERSION_CHECK=1",
@@ -195,14 +196,34 @@ def _venv_volume(opts: SandboxOptions):
     subprocess.run(["docker", "volume", "create", name], capture_output=True, check=True, timeout=30)
     try:
         if hasattr(os, "getuid"):  # Linux/Mac: let the non-root user write into the new volume
-            subprocess.run(
-                ["docker", "run", "--rm", "--user", "0:0", "-v", f"{name}:/venv", opts.image,
-                 "chown", f"{os.getuid()}:{os.getgid()}", "/venv"],
-                capture_output=True, timeout=60,
-            )
+            try:
+                subprocess.run(
+                    ["docker", "run", "--rm", "--user", "0:0", "-v", f"{name}:/venv", opts.image,
+                     "chown", f"{os.getuid()}:{os.getgid()}", "/venv"],
+                    capture_output=True, timeout=60,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass   # the venv step will then fail and report why; do not crash the phase
         yield name
     finally:
-        subprocess.run(["docker", "volume", "rm", "-f", name], capture_output=True, timeout=60)
+        try:
+            subprocess.run(["docker", "volume", "rm", "-f", name], capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def ensure_image(opts: SandboxOptions, timeout: int = 900) -> str | None:
+    """Make sure the image is on this machine BEFORE any timed step runs, so the first
+    `docker run` never spends its 60/120 s budget downloading it.
+    Returns None when ready, otherwise a short error message."""
+    try:
+        if subprocess.run(["docker", "image", "inspect", opts.image],
+                          capture_output=True, timeout=30).returncode == 0:
+            return None
+        pulled = subprocess.run(["docker", "pull", opts.image], capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"could not prepare image {opts.image!r}: {type(e).__name__}"
+    return None if pulled.returncode == 0 else f"could not pull image {opts.image!r}"
 
 
 def _materialize(root: Path, discovery: DiscoveryResult, dest: Path) -> None:
@@ -380,6 +401,19 @@ def verify_recipes(
                                               notes=["docker unavailable"]))
         return out
 
+    image_error = ensure_image(opts)
+    if image_error:
+        out.warnings.append(f"{image_error}; nothing was executed.")
+        for r in recipes.recipes:
+            out.results.append(VerifiedRecipe(r.sub_project, r, "skipped", "low", None, 0,
+                                              notes=["sandbox image unavailable"]))
+        return out
+
     for r in recipes.recipes:
-        out.results.append(verify_recipe(r, discovery, root, opts, revise))
+        try:
+            out.results.append(verify_recipe(r, discovery, root, opts, revise))
+        except Exception as e:  # noqa: BLE001 - one broken recipe must not lose the others
+            out.warnings.append(f"Recipe for {r.sub_project or '(root)'!r} crashed: {type(e).__name__}: {e}")
+            out.results.append(VerifiedRecipe(r.sub_project, r, "failed", "low", None, 0,
+                                              notes=[f"sandbox error: {type(e).__name__}"]))
     return out

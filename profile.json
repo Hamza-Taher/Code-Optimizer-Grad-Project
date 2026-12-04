@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0",
+  "root": "C:\\Users\\Infotech\\OneDrive - Nile University\\Desktop\\temp",
+  "fingerprint": "348d3570f439852043db333e82d5aa18777c73eb8a18663bbe62ba0b07c70d3f",
+  "languages": {
+    "Python": 2
+  },
+  "sub_projects": [
+    {
+      "id": "root",
+      "path": "",
+      "languages": {
+        "Python": 2
+      },
+      "manifests": [
+        "requirements.txt"
+      ],
+      "file_count": 3,
+      "ecosystem": "python",
+      "install_commands": [
+        "pip install -r requirements.txt"
+      ],
+      "test_commands": [
+        "pytest"
+      ],
+      "verification": {
+        "status": "verified",
+        "tests_collected": 1,
+        "attempts": 1
+      },
+      "confidence": "high",
+      "evidence": [
+        {
+          "kind": "install_file_found",
+          "supports": true,
+          "detail": "an install command was derived"
+        },
+        {
+          "kind": "test_files_found",
+          "supports": true,
+          "detail": "a test command was derived"
+        },
+        {
+          "kind": "sandbox_install_ok",
+          "supports": true,
+          "detail": "installed in the sandbox"
+        },
+        {
+          "kind": "sandbox_tests_listed",
+          "supports": true,
+          "detail": "1 tests listed"
+        }
+      ],
+      "static": {
+        "python_files_analyzed": 2,
+        "functions": 2,
+        "classes": 0,
+        "syntax_error_files": 0,
+        "risk_counts": {}
+      }
+    }
+  ],
+  "handoff": {
+    "ready": true,
+    "runnable_sub_projects": [
+      ""
+    ],
+    "reasons": []
+  },
+  "warnings": []
+}

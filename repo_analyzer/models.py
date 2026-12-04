@@ -121,7 +121,6 @@ class StaticAnalysisResult:
 # Phase 4: Recipe extraction
 # --------------------------------------------------------------------------- #
 
-
 class Recipe(BaseModel):
     """How to install and test one sub-project."""
     sub_project: str = ""   # relative directory; "" is the repository root

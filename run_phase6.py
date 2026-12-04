@@ -1,6 +1,6 @@
 from repo_analyzer import discover, filter_repo
-from repo_analyzer.phase3_static import analyze_repository   # عدّل الاسم
-from repo_analyzer.phase4_recipe import extract_recipes      # عدّل الاسم
+from repo_analyzer.phase3_static import analyze_repository  
+from repo_analyzer.phase4_recipe import extract_recipes      
 from repo_analyzer.phase5_sandbox import verify_recipes
 from repo_analyzer.phase6_profile import build_profile, write_profile, write_llm_view
 
