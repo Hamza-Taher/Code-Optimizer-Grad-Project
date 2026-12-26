@@ -1,0 +1,188 @@
+diff --git a/boltons/cacheutils.py b/boltons/cacheutils.py
+index 976f3ce..04acedc 100644
+--- a/boltons/cacheutils.py
++++ b/boltons/cacheutils.py
+@@ -623,7 +623,7 @@ class cachedproperty:
+     manipulating the object's ``__dict__``.
+     """
+     def __init__(self, func):
+-        self.__doc__ = getattr(func, '__doc__')
++        self.__doc__ = func.__doc__
+         self.__isabstractmethod__ = getattr(func, '__isabstractmethod__', False)
+         self.func = func
+ 
+@@ -804,7 +804,7 @@ class ThresholdCounter:
+         if iterable is not None:
+             if callable(getattr(iterable, 'items', None)):
+                 for key, count in iterable.items():
+-                    for i in range(count):
++                    for _i in range(count):
+                         self.add(key)
+             else:
+                 for key in iterable:
+diff --git a/boltons/dictutils.py b/boltons/dictutils.py
+index 5238596..920840a 100644
+--- a/boltons/dictutils.py
++++ b/boltons/dictutils.py
+@@ -160,8 +160,8 @@ class OrderedMultiDict(dict):
+     def __new__(cls, *a, **kw):
+         ret = super().__new__(cls)
+         ret._clear_ll()
+-        return ret 
+-    
++        return ret
++
+     def __init__(self, *args, **kwargs):
+         if len(args) > 1:
+             raise TypeError('%s expected at most 1 argument, got %s'
+@@ -490,7 +490,7 @@ class OrderedMultiDict(dict):
+         *multi* to ``True`` to get all values according to insertion
+         order.
+         """
+-        for k, v in self.iteritems(multi=multi):
++        for _k, v in self.iteritems(multi=multi):
+             yield v
+ 
+     def todict(self, multi=False):
+diff --git a/boltons/ecoutils.py b/boltons/ecoutils.py
+index ee37f38..c9d5a8b 100644
+--- a/boltons/ecoutils.py
++++ b/boltons/ecoutils.py
+@@ -328,7 +328,7 @@ def get_profile(**kwargs):
+                     'processor': uname[5]}
+     try:
+         # TODO: removed in 3.7, replaced with freedesktop_os_release in 3.10
+-        linux_dist = platform.linux_distribution()  
++        linux_dist = platform.linux_distribution()
+     except Exception:
+         linux_dist = ('', '', '')
+     ret['linux_dist_name'] = linux_dist[0]
+diff --git a/boltons/formatutils.py b/boltons/formatutils.py
+index 3034034..a78153c 100644
+--- a/boltons/formatutils.py
++++ b/boltons/formatutils.py
+@@ -173,7 +173,7 @@ def get_format_args(fstr):
+             except ValueError:
+                 fkwargs.append((argname, argtype))
+ 
+-    for lit, fname, fspec, conv in formatter.parse(fstr):
++    for _lit, fname, fspec, _conv in formatter.parse(fstr):
+         if fname is not None:
+             type_char = fspec[-1:]
+             fname_list = re.split('[.[]', fname)
+@@ -185,7 +185,7 @@ def get_format_args(fstr):
+             except (IndexError, AssertionError):
+                 raise ValueError('encountered anonymous positional argument')
+             _add_arg(fname, type_char)
+-            for sublit, subfname, _, _ in formatter.parse(fspec):
++            for _sublit, subfname, _, _ in formatter.parse(fspec):
+                 # TODO: positional and anon args not allowed here.
+                 if subfname is not None:
+                     _add_arg(subfname)
+@@ -241,7 +241,7 @@ class BaseFormatField:
+         "Set the field spec."
+         fspec = fspec or ''
+         subfields = []
+-        for sublit, subfname, _, _ in Formatter().parse(fspec):
++        for _sublit, subfname, _, _ in Formatter().parse(fspec):
+             if subfname is not None:
+                 subfields.append(subfname)
+         self.subfields = subfields
+diff --git a/boltons/funcutils.py b/boltons/funcutils.py
+index 7582854..5532b37 100644
+--- a/boltons/funcutils.py
++++ b/boltons/funcutils.py
+@@ -255,7 +255,7 @@ class InstancePartial(functools.partial):
+     def _partialmethod(self):
+         # py3.13 switched from _partialmethod to __partialmethod__, this is kept for backwards compat <=py3.12
+         return self.__partialmethod__
+-    
++
+     @property
+     def __partialmethod__(self):
+         return functools.partialmethod(self.func, *self.args, **self.keywords)
+@@ -279,7 +279,7 @@ class CachedInstancePartial(functools.partial):
+     def _partialmethod(self):
+         # py3.13 switched from _partialmethod to __partialmethod__, this is kept for backwards compat <=py3.12
+         return self.__partialmethod__
+-    
++
+     @property
+     def __partialmethod__(self):
+         return functools.partialmethod(self.func, *self.args, **self.keywords)
+diff --git a/boltons/setutils.py b/boltons/setutils.py
+index 3da9c37..42c9967 100644
+--- a/boltons/setutils.py
++++ b/boltons/setutils.py
+@@ -652,7 +652,7 @@ class _ComplementSet:
+ 
+     def __contains__(self, item):
+         if self._included is None:
+-            return not item in self._excluded
++            return item not in self._excluded
+         return item in self._included
+ 
+     def add(self, item):
+diff --git a/boltons/statsutils.py b/boltons/statsutils.py
+index a92cfc9..d50490b 100644
+--- a/boltons/statsutils.py
++++ b/boltons/statsutils.py
+@@ -841,7 +841,7 @@ def format_histogram_counts(bin_counts, width=None, format_bin=None):
+     bar_cols = max(width - len(tmp_line), 3)
+     line_k = float(bar_cols) / count_max if count_max else 0.0
+     tmpl = "{label:>{label_cols}}: {count:>{count_cols}} {bar}"
+-    for label, (bin_val, count) in zip(labels, bin_counts):
++    for label, (_bin_val, count) in zip(labels, bin_counts):
+         bar_len = int(round(count * line_k))
+         bar = ('#' * bar_len) or '|'
+         line = tmpl.format(label=label,
+diff --git a/boltons/strutils.py b/boltons/strutils.py
+index 39ef449..6c30998 100644
+--- a/boltons/strutils.py
++++ b/boltons/strutils.py
+@@ -572,7 +572,7 @@ def bytes2human(nbytes, ndigits=0):
+         raise ValueError(f'expected a finite number of bytes, not {nbytes!r}')
+     abs_bytes = abs(nbytes)
+     # pick the unit after rounding, so e.g. 1023.99K displays as 1M
+-    for (size, symbol), (next_size, next_symbol) in _SIZE_RANGES:
++    for (size, symbol), (_next_size, _next_symbol) in _SIZE_RANGES:
+         if round(abs_bytes / size, ndigits) < 1024:
+             break
+     hnbytes = float(nbytes) / size
+diff --git a/boltons/timeutils.py b/boltons/timeutils.py
+index 2584cc1..202747b 100644
+--- a/boltons/timeutils.py
++++ b/boltons/timeutils.py
+@@ -411,7 +411,7 @@ def daterange(start, stop, step=1, inclusive=False):
+     else:
+         raise ValueError('step expected int, timedelta, or tuple'
+                          ' (year, month, day), not: %r' % step)
+-    
++
+     m_step += y_step * 12
+ 
+     def _advance(cur):
+diff --git a/boltons/urlutils.py b/boltons/urlutils.py
+index 87b9e0d..8061bbb 100644
+--- a/boltons/urlutils.py
++++ b/boltons/urlutils.py
+@@ -405,7 +405,7 @@ class cachedproperty:
+     manipulating the object's ``__dict__``.
+     """
+     def __init__(self, func):
+-        self.__doc__ = getattr(func, '__doc__')
++        self.__doc__ = func.__doc__
+         self.func = func
+ 
+     def __get__(self, obj, objtype=None):
+@@ -1072,8 +1072,8 @@ class OrderedMultiDict(dict):
+     def __new__(cls, *a, **kw):
+         ret = super().__new__(cls)
+         ret._clear_ll()
+-        return ret 
+-    
++        return ret
++
+     def __init__(self, *args, **kwargs):
+         if len(args) > 1:
+             raise TypeError('%s expected at most 1 argument, got %s')

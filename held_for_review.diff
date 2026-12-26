@@ -1,0 +1,488 @@
+diff --git a/boltons/dictutils.py b/boltons/dictutils.py
+index 920840a..3d73e35 100644
+--- a/boltons/dictutils.py
++++ b/boltons/dictutils.py
+@@ -390,9 +390,9 @@ class OrderedMultiDict(dict):
+         """
+         try:
+             return self.popall(k)[-1]
+-        except KeyError:
++        except KeyError as exc:
+             if default is _MISSING:
+-                raise KeyError(k)
++                raise KeyError(k) from exc
+         return default
+ 
+     def popall(self, k, default=_MISSING):
+@@ -423,9 +423,9 @@ class OrderedMultiDict(dict):
+                 return default
+         try:
+             self._remove(k)
+-        except KeyError:
++        except KeyError as exc:
+             if default is _MISSING:
+-                raise KeyError(k)
++                raise KeyError(k) from exc
+             return default
+         values = super().__getitem__(k)
+         v = values.pop()
+diff --git a/boltons/excutils.py b/boltons/excutils.py
+index 49b8c3f..26e6cc2 100644
+--- a/boltons/excutils.py
++++ b/boltons/excutils.py
+@@ -269,14 +269,14 @@ def math_lol(n=0):
+         return whoops_math()
+     except ZeroDivisionError as zde:
+         exc = MathError(zde, 'ya done messed up')
+-        raise exc
++        raise exc from zde
+ 
+ def main():
+     try:
+         math_lol()
+     except ValueError as me:
+         exc = MathError(me, 'hi')
+-        raise exc
++        raise exc from me
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/boltons/fileutils.py b/boltons/fileutils.py
+index 3557ae2..ca5fe58 100644
+--- a/boltons/fileutils.py
++++ b/boltons/fileutils.py
+@@ -130,8 +130,8 @@ class FilePerms:
+                 return
+             try:
+                 invalid_chars = set(str(value)) - self._perm_set
+-            except TypeError:
+-                raise TypeError('expected string, not %r' % value)
++            except TypeError as exc:
++                raise TypeError('expected string, not %r' % value) from exc
+             if invalid_chars:
+                 raise ValueError('got invalid chars %r in permission'
+                                  ' specification %r, expected empty string'
+diff --git a/boltons/formatutils.py b/boltons/formatutils.py
+index a78153c..8504952 100644
+--- a/boltons/formatutils.py
++++ b/boltons/formatutils.py
+@@ -182,8 +182,8 @@ def get_format_args(fstr):
+             try:
+                 base_fname = fname_list[0]
+                 assert base_fname
+-            except (IndexError, AssertionError):
+-                raise ValueError('encountered anonymous positional argument')
++            except (IndexError, AssertionError) as exc:
++                raise ValueError('encountered anonymous positional argument') from exc
+             _add_arg(fname, type_char)
+             for _sublit, subfname, _, _ in formatter.parse(fspec):
+                 # TODO: positional and anon args not allowed here.
+diff --git a/boltons/iterutils.py b/boltons/iterutils.py
+index f63cda5..d5dd7ee 100644
+--- a/boltons/iterutils.py
++++ b/boltons/iterutils.py
+@@ -1310,10 +1310,10 @@ def remap(
+                 print(' .. remap enter result:', res)
+             try:
+                 new_parent, new_items = res
+-            except TypeError:
++            except TypeError as exc:
+                 # TODO: handle False?
+                 raise TypeError('enter should return a tuple of (new_parent,'
+-                                ' items_iterator), not: %r' % res)
++                                ' items_iterator), not: %r' % res) from exc
+             if new_items is not False:
+                 # traverse unless False is explicitly passed
+                 registry[id_value] = new_parent
+@@ -1351,8 +1351,8 @@ def remap(
+             #                    ' not: %r' % visited_item)
+         try:
+             new_items_stack[-1][1].append(visited_item)
+-        except IndexError:
+-            raise TypeError('expected remappable root, not: %r' % root)
++        except IndexError as exc:
++            raise TypeError('expected remappable root, not: %r' % root) from exc
+     return value
+ 
+ 
+@@ -1418,18 +1418,18 @@ def get_path(root, path, default=_UNSET):
+             try:
+                 cur = cur[seg]
+             except (KeyError, IndexError) as exc:
+-                raise PathAccessError(exc, seg, path)
++                raise PathAccessError(exc, seg, path) from exc
+             except TypeError as exc:
+                 # either string index in a list, or a parent that
+                 # doesn't support indexing
+                 try:
+                     seg = int(seg)
+                     cur = cur[seg]
+-                except (ValueError, KeyError, IndexError, TypeError):
++                except (ValueError, KeyError, IndexError, TypeError) as err:
+                     if not is_iterable(cur):
+                         exc = TypeError('%r object is not indexable'
+                                         % type(cur).__name__)
+-                    raise PathAccessError(exc, seg, path)
++                    raise PathAccessError(exc, seg, path) from err
+     except PathAccessError:
+         if default is _UNSET:
+             raise
+diff --git a/boltons/listutils.py b/boltons/listutils.py
+index 5164427..811c19f 100644
+--- a/boltons/listutils.py
++++ b/boltons/listutils.py
+@@ -219,8 +219,8 @@ class BarrelList(list):
+             del self.lists[start_list_idx][start_rel_idx:]
+             del self.lists[start_list_idx + 1:stop_list_idx]
+         else:
+-            assert False, ('start list index should never translate to'
+-                           ' greater than stop list index')
++            raise AssertionError('start list index should never translate to'
++                                 ' greater than stop list index')
+ 
+     __delslice__ = del_slice
+ 
+diff --git a/boltons/queueutils.py b/boltons/queueutils.py
+index 5ccb3ed..55be817 100644
+--- a/boltons/queueutils.py
++++ b/boltons/queueutils.py
+@@ -163,10 +163,10 @@ class BasePriorityQueue:
+         try:
+             self._cull()
+             _, _, task = self._pq[0]
+-        except IndexError:
++        except IndexError as exc:
+             if default is not _REMOVED:
+                 return default
+-            raise IndexError('peek on empty queue')
++            raise IndexError('peek on empty queue') from exc
+         return task
+ 
+     def pop(self, default=_REMOVED):
+@@ -178,10 +178,10 @@ class BasePriorityQueue:
+             self._cull()
+             _, _, task = self._pop_entry(self._pq)
+             del self._entry_map[task]
+-        except IndexError:
++        except IndexError as exc:
+             if default is not _REMOVED:
+                 return default
+-            raise IndexError('pop on empty queue')
++            raise IndexError('pop on empty queue') from exc
+         return task
+ 
+     def __len__(self):
+diff --git a/boltons/setutils.py b/boltons/setutils.py
+index 42c9967..35ac60f 100644
+--- a/boltons/setutils.py
++++ b/boltons/setutils.py
+@@ -258,8 +258,8 @@ class IndexedSet(MutableSet):
+         "remove(item) -> remove item from the set, raises if not present"
+         try:
+             didx = self.item_index_map.pop(item)
+-        except KeyError:
+-            raise KeyError(item)
++        except KeyError as exc:
++            raise KeyError(item) from exc
+         self.item_list[didx] = _MISSING
+         self._add_dead(didx)
+         self._cull()
+@@ -502,9 +502,9 @@ class IndexedSet(MutableSet):
+         "index(val) -> get the index of a value, raises if not present"
+         try:
+             return self._get_apparent_index(self.item_index_map[val])
+-        except KeyError:
++        except KeyError as exc:
+             cn = self.__class__.__name__
+-            raise ValueError(f'{val!r} is not in {cn}')
++            raise ValueError(f'{val!r} is not in {cn}') from exc
+ 
+ 
+ def complement(wrapped):
+@@ -676,8 +676,8 @@ class _ComplementSet:
+     def intersection(self, other):
+         try:
+             return self & other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __and__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -715,8 +715,8 @@ class _ComplementSet:
+     def union(self, other):
+         try:
+             return self | other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __or__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -791,8 +791,8 @@ class _ComplementSet:
+     def symmetric_difference(self, other):
+         try:
+             return self ^ other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __xor__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -847,8 +847,8 @@ class _ComplementSet:
+         '''everything missing from other is also missing from self'''
+         try:
+             return self <= other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __le__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -884,8 +884,8 @@ class _ComplementSet:
+         '''everything missing from self is also missing from super'''
+         try:
+             return self >= other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __ge__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -920,8 +920,8 @@ class _ComplementSet:
+     def difference(self, other):
+         try:
+             return self - other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __sub__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+@@ -957,8 +957,8 @@ class _ComplementSet:
+     def difference_update(self, other):
+         try:
+             self -= other
+-        except NotImplementedError:
+-            raise TypeError('argument must be another set or complement(set)')
++        except NotImplementedError as exc:
++            raise TypeError('argument must be another set or complement(set)') from exc
+ 
+     def __isub__(self, other):
+         inc, exc = _norm_args_notimplemented(other)
+diff --git a/boltons/socketutils.py b/boltons/socketutils.py
+index b3025dd..c07c62d 100644
+--- a/boltons/socketutils.py
++++ b/boltons/socketutils.py
+@@ -228,8 +228,8 @@ class BufferedSocket:
+             self.sock.settimeout(timeout)
+             try:
+                 data = self.sock.recv(self._recvsize)
+-            except socket.timeout:
+-                raise Timeout(timeout)  # check the rbuf attr for more
++            except socket.timeout as exc:
++                raise Timeout(timeout) from exc  # check the rbuf attr for more
+             if len(data) > size:
+                 data, self.rbuf = data[:size], data[size:]
+         return data
+@@ -352,11 +352,11 @@ class BufferedSocket:
+                         raise ConnectionClosed(msg)  # check the recv buffer
+                     recvd.extend(nxt)
+                     find_offset_start = -len(nxt) - len_delimiter + 1
+-            except socket.timeout:
++            except socket.timeout as exc:
+                 self.rbuf = bytes(recvd)
+                 msg = ('read %s bytes without finding delimiter: %r'
+                        % (len(recvd), delimiter))
+-                raise Timeout(timeout, msg)  # check the recv buffer
++                raise Timeout(timeout, msg) from exc  # check the recv buffer
+             except Exception:
+                 self.rbuf = bytes(recvd)
+                 raise
+@@ -404,10 +404,10 @@ class BufferedSocket:
+                     msg = ('connection closed after reading %s of %s requested'
+                            ' bytes' % (total_bytes, size))
+                     raise ConnectionClosed(msg)  # check recv buffer
+-            except socket.timeout:
++            except socket.timeout as exc:
+                 self.rbuf = b''.join(chunks)
+                 msg = f'read {total_bytes} of {size} bytes'
+-                raise Timeout(timeout, msg)  # check recv buffer
++                raise Timeout(timeout, msg) from exc  # check recv buffer
+             except Exception:
+                 # received data is still buffered in the case of errors
+                 self.rbuf = b''.join(chunks)
+@@ -460,8 +460,8 @@ class BufferedSocket:
+                         if cur_timeout <= 0.0:
+                             raise socket.timeout()
+                         self.sock.settimeout(cur_timeout)
+-            except socket.timeout:
+-                raise Timeout(timeout, '%s bytes unsent' % len(sbuf[0]))
++            except socket.timeout as exc:
++                raise Timeout(timeout, '%s bytes unsent' % len(sbuf[0])) from exc
+         return total_sent
+ 
+     def sendall(self, data, flags=0, timeout=_UNSET):
+@@ -686,9 +686,9 @@ class NetstringSocket:
+                                             maxsize=msgsize_maxsize)
+         try:
+             size = int(size_prefix)
+-        except ValueError:
++        except ValueError as exc:
+             raise NetstringInvalidSize('netstring message size must be valid'
+-                                       ' integer, not %r' % size_prefix)
++                                       ' integer, not %r' % size_prefix) from exc
+ 
+         if size > maxsize:
+             raise NetstringMessageTooLong(size, maxsize)
+diff --git a/boltons/statsutils.py b/boltons/statsutils.py
+index d50490b..ab510bb 100644
+--- a/boltons/statsutils.py
++++ b/boltons/statsutils.py
+@@ -622,9 +622,9 @@ class Stats:
+             except TypeError:
+                 try:
+                     bins = [float(x) for x in bins]
+-                except Exception:
++                except Exception as exc:
+                     raise ValueError('bins expected integer bin count or list'
+-                                     ' of float bin boundaries, not %r' % bins)
++                                     ' of float bin boundaries, not %r' % bins) from exc
+                 if self.min < bins[0]:
+                     bins = [self.min] + bins
+             else:
+diff --git a/boltons/timeutils.py b/boltons/timeutils.py
+index 202747b..25bf075 100644
+--- a/boltons/timeutils.py
++++ b/boltons/timeutils.py
+@@ -207,14 +207,14 @@ def parse_timedelta(text):
+         value, unit = match.group('value'), match.group('unit')
+         try:
+             unit_key = _PARSE_TD_KW_MAP[unit]
+-        except KeyError:
++        except KeyError as exc:
+             raise ValueError('invalid time unit %r, expected one of %r'
+-                             % (unit, _PARSE_TD_KW_MAP.keys()))
++                             % (unit, _PARSE_TD_KW_MAP.keys())) from exc
+         try:
+             value = float(value)
+-        except ValueError:
++        except ValueError as exc:
+             raise ValueError('invalid time value for unit %r: %r'
+-                             % (unit, value))
++                             % (unit, value)) from exc
+         td_kwargs[unit_key] = value
+     if not td_kwargs and text.strip():
+         raise ValueError('no time value and unit found in %r' % (text,))
+diff --git a/boltons/typeutils.py b/boltons/typeutils.py
+index f1bf73e..3d28f5d 100644
+--- a/boltons/typeutils.py
++++ b/boltons/typeutils.py
+@@ -154,8 +154,8 @@ def get_all_subclasses(cls):
+     """
+     try:
+         to_check = deque(type.__subclasses__(cls))
+-    except (AttributeError, TypeError):
+-        raise TypeError('expected type object, not %r' % cls)
++    except (AttributeError, TypeError) as exc:
++        raise TypeError('expected type object, not %r' % cls) from exc
+     seen, ret = set(), []
+     while to_check:
+         cur = to_check.popleft()
+diff --git a/boltons/urlutils.py b/boltons/urlutils.py
+index 8061bbb..99dd72d 100644
+--- a/boltons/urlutils.py
++++ b/boltons/urlutils.py
+@@ -352,9 +352,9 @@ def register_scheme(text, uses_netloc=None, default_port=None):
+     if default_port is not None:
+         try:
+             default_port = int(default_port)
+-        except ValueError:
++        except ValueError as exc:
+             raise ValueError('default_port expected integer or None, not %r'
+-                             % (default_port,))
++                             % (default_port,)) from exc
+ 
+     if uses_netloc is True:
+         SCHEME_PORT_MAP[text] = default_port
+@@ -490,7 +490,7 @@ class URL:
+                     raise URLParseError('expected text or %s-encoded bytes.'
+                                         ' try decoding the url bytes and'
+                                         ' passing the result. (got: %s)'
+-                                        % (DEFAULT_ENCODING, ude))
++                                        % (DEFAULT_ENCODING, ude)) from ude
+             ud = parse_url(url)
+ 
+         _e = ''
+@@ -873,7 +873,7 @@ def parse_host(host):
+         try:
+             inet_pton(socket.AF_INET6, host)
+         except OSError as se:
+-            raise URLParseError(f'invalid IPv6 host: {host!r} ({se!r})')
++            raise URLParseError(f'invalid IPv6 host: {host!r} ({se!r})') from se
+         except UnicodeEncodeError:
+             pass  # TODO: this can't be a real host right?
+         else:
+@@ -912,8 +912,8 @@ def parse_url(url_text):
+     um = _URL_RE.match(url_text)
+     try:
+         gs = um.groupdict()
+-    except AttributeError:
+-        raise URLParseError('could not parse url: %r' % url_text)
++    except AttributeError as exc:
++        raise URLParseError('could not parse url: %r' % url_text) from exc
+ 
+     au_text = gs['authority']
+     user, pw, hostinfo = None, None, au_text
+@@ -936,10 +936,10 @@ def parse_url(url_text):
+ 
+             try:
+                 port = int(port_str)
+-            except ValueError:
++            except ValueError as exc:
+                 if port_str:  # empty ports ok according to RFC 3986 6.2.3
+                     raise URLParseError('expected integer for port, not %r'
+-                                        % port_str)
++                                        % port_str) from exc
+                 port = None
+ 
+     family, host = parse_host(host)
+@@ -1294,9 +1294,9 @@ class OrderedMultiDict(dict):
+         """
+         try:
+             return self.popall(k)[-1]
+-        except KeyError:
++        except KeyError as exc:
+             if default is _MISSING:
+-                raise KeyError(k)
++                raise KeyError(k) from exc
+         return default
+ 
+     def popall(self, k, default=_MISSING):
+@@ -1327,9 +1327,9 @@ class OrderedMultiDict(dict):
+                 return default
+         try:
+             self._remove(k)
+-        except KeyError:
++        except KeyError as exc:
+             if default is _MISSING:
+-                raise KeyError(k)
++                raise KeyError(k) from exc
+             return default
+         values = super().__getitem__(k)
+         v = values.pop()
+@@ -1394,7 +1394,7 @@ class OrderedMultiDict(dict):
+         *multi* to ``True`` to get all values according to insertion
+         order.
+         """
+-        for k, v in self.iteritems(multi=multi):
++        for _k, v in self.iteritems(multi=multi):
+             yield v
+ 
+     def todict(self, multi=False):
