@@ -134,7 +134,7 @@ def weighted_score(
         return 0.0
 
     prof = min(candidate.mean_inclusive_pct / 100.0, 1.0)
-    graph_term = math.log1p(max(meta.fan_in, 0))
+    graph_term = min(math.log1p(max(meta.fan_in, 0)) / math.log1p(50), 1.0)
     cov = min(max(meta.uncovered_branch_density, 0.0), 1.0)
     cpx = min(meta.cyclomatic_complexity / 20.0, 1.0)
     io_bonus = 1.0 if meta.io_boundary else 0.0
@@ -165,6 +165,8 @@ def draft_plan_items(
     graph: CodeMapGraph,
     baseline: BaselineReport,
     config: OptimizationStageConfig | None = None,
+    *,
+    limit: int | None = None,
 ) -> list[HotspotPlanItem]:
     """Full O1-A pipeline: fuse → closure → score → top-K draft items."""
     config = config or OptimizationStageConfig()
@@ -176,7 +178,7 @@ def draft_plan_items(
         fused.keys(),
         key=lambda s: fused[s].mean_inclusive_pct,
         reverse=True,
-    )[: max(config.top_k, 1)]
+    )[: max(limit or config.top_k, 1)]
     closure = bfs_impact_closure(seeds, graph, max_hops=2)
 
     scored: list[tuple[str, float, StableHotspotCandidate]] = []
@@ -200,7 +202,7 @@ def draft_plan_items(
         cand.deterministic_score = score
         scored.append((symbol_id, score, cand))
 
-    top = top_k_candidates(scored, config.top_k)
+    top = top_k_candidates(scored, limit or config.top_k)
     items: list[HotspotPlanItem] = []
     for rank, (symbol_id, score, cand) in enumerate(top, start=1):
         evidence = cand.profiler_evidence

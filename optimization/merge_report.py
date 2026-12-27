@@ -89,3 +89,46 @@ def merge_optimization_report(
         preflight=preflight,
         stage_stats=stage_stats or {},
     )
+
+
+def to_markdown(report: OptimizationReport, patch: str) -> str:
+    """Summary for a person: what changed, how it was checked, and what to look at."""
+    stats = report.stage_stats
+    out = ["# Optimization summary", ""]
+    if stats.get("mode") == "plan_only":
+        out += ["Hotspots were ranked, nothing was changed.", ""]
+        out += [f"{it.rank}. `{it.symbol_id.removeprefix('sym_')}`: {it.hypothesis}"
+                for it in (report.plan.items if report.plan else [])]
+        return "\n".join(out) + "\n"
+
+    changes = stats.get("changes", [])
+    out.append(f"{len(changes)} of {stats['hotspots_processed']} hotspots improved. "
+               f"All {stats['tests_passing']} tests that passed before still pass."
+               if changes else f"No change was kept ({stats['hotspots_processed']} hotspots tried).")
+    out.append("")
+    if changes:
+        what = "the tests that use the function most" if stats.get("language", "python") == "python" else \
+            "the time spent in the function during the test run"
+        out += [f"Speedup is for {what}, with a 95% interval.", "",
+                "| Function | Speedup | Change |", "|---|---|---|"]
+        for c in changes:
+            out.append(f"| `{c['file']}`: `{c['function']}` | {c['speedup']:.2f}x "
+                       f"({c['ci_low']:.2f} to {c['ci_high']:.2f}) | {c['rationale']} |")
+        if total := stats.get("all_tests_s"):
+            out += ["", f"Time inside all tests: {total['before']:.3f} s before, {total['after']:.3f} s after."]
+        assumptions = list(dict.fromkeys(a for c in changes for a in c["assumptions"]))
+        if assumptions:
+            out += ["", "## Check before merging", "",
+                    "The tests agree with these, but they cannot be proven from the code:", ""]
+            out += [f"- {a}" for a in assumptions]
+    if stats.get("needs_approval"):
+        out += ["", "## Skipped: security-related", "", "Use `--skip-human-approval` to include them.", ""]
+        out += [f"- `{s.removeprefix('sym_')}`" for s in stats["needs_approval"]]
+    if stats.get("warnings"):
+        out += ["", "## Warnings", ""] + [f"- {w}" for w in stats["warnings"]]
+    if stats.get("hot_without_candidates"):
+        out += ["", "## Slow functions without an automatic fix", ""]
+        out += [f"- `{s.removeprefix('sym_')}`" for s in stats["hot_without_candidates"][:15]]
+    if patch:
+        out += ["", "## Patch", "", "```diff", patch.rstrip().replace("\r\n", "\n"), "```"]
+    return "\n".join(out) + "\n"

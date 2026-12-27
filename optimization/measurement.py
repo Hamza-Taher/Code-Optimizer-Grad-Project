@@ -1,0 +1,196 @@
+"""Measure the project: baseline tests, profiles, per-function timings, recorded behavior."""
+
+from __future__ import annotations
+
+import statistics
+from collections import Counter
+from dataclasses import dataclass, field
+
+from optimization.code_intelligence import split_symbol_id
+from optimization.models import (
+    BaselineReport,
+    BaselineTiming,
+    CodeMapGraph,
+    ProfilerBundle,
+    ProfilerSymbolRow,
+)
+from optimization.foreign_project import ForeignProject
+from optimization.stage_config import OptimizationStageConfig
+from optimization.workspace import ProbeResult, ProjectError, Workspace
+
+
+@dataclass
+class Baseline:
+    """How the original project behaves."""
+
+    passed: set[str]  # tests that passed every time
+    not_passed: dict[str, str]
+    durations: dict[str, float]
+    suite_seconds: float
+    collect_errors: list[list[str]]
+    bundles: list[ProfilerBundle] = field(default_factory=list)
+    # symbol id -> {test: seconds spent in that function}
+    tests_by_symbol: dict[str, dict[str, float]] = field(default_factory=dict)
+    report: BaselineReport = field(default_factory=BaselineReport)
+    whole_suite: bool = False  # which test uses which function is unknown, so always run them all
+
+    @property
+    def timeout(self) -> float:
+        """Limit for a run of the changed code: generous, but it stops endless loops."""
+        if self.whole_suite:  # includes building
+            return max(300.0, self.suite_seconds * 5)
+        return max(60.0, self.suite_seconds * 3 + 30)
+
+
+def measure_baseline(project: Workspace) -> Baseline:
+    """Run the suite twice and keep the tests that pass both times."""
+    runs = []
+    for _ in range(2):
+        run = project.probe("run")
+        if run.timed_out:
+            raise ProjectError(
+                f"the tests did not finish within {project.timeout} s; raise --timeout, or pick fewer tests "
+                f"with --test-args. Last output:\n{run.output[-800:]}"
+            )
+        if not run.completed:
+            raise ProjectError(f"the tests could not be run:\n{run.output[-2000:]}")
+        runs.append(run)
+        if not run.passed:
+            break
+    if not runs[0].passed or not runs[-1].passed:
+        errors = "\n".join(e[1] for e in runs[0].collect_errors[:2])
+        raise ProjectError(
+            "no passing tests were found. Without them an optimization cannot be checked.\n"
+            + (errors or runs[0].output[-1500:])
+        )
+    first, second = runs
+    passed = first.passed & second.passed
+    return Baseline(
+        passed=passed,
+        not_passed={t: o for t, o in {**first.outcomes, **second.outcomes}.items() if t not in passed},
+        durations={t: min(first.durations.get(t, 0.0), second.durations.get(t, 0.0)) for t in passed},
+        suite_seconds=max(first.seconds, second.seconds),
+        collect_errors=first.collect_errors,
+        whole_suite=isinstance(project, ForeignProject),
+    )
+
+
+def profile_project(
+    project: Workspace,
+    baseline: Baseline,
+    graph: CodeMapGraph,
+    lines: dict[tuple[str, int, str], str],
+    config: OptimizationStageConfig,
+) -> None:
+    """Profile the test bodies and fill in the baseline's bundles, timings and test map."""
+    wall: dict[str, list[float]] = {}
+    for i in range(config.min_profiler_runs):
+        run = project.probe("profile", timeout=max(project.timeout, baseline.timeout * 4))
+        if not run.completed:
+            raise ProjectError(f"the profiling run did not finish:\n{run.output[-1500:]}")
+        total = run.total or sum(run.durations.values()) or 1.0
+        rows = []
+        for key, row in run.functions.items():
+            rel, line, name = key.rsplit(":", 2)
+            sid = lines.get((rel, int(line), name))
+            if sid is None:
+                continue
+            rows.append(ProfilerSymbolRow(
+                symbol_id=sid,
+                file_id=graph.symbols[sid].file_id,
+                inclusive_pct=round(min(100.0 * row["cum"] / total, 100.0), 3),
+                sample_count=row["calls"],
+            ))
+            wall.setdefault(sid, []).append(row["cum"])
+            if i == 0:
+                baseline.tests_by_symbol[sid] = {t: s for t, s in row["tests"].items() if t in baseline.passed}
+        rows.sort(key=lambda r: r.inclusive_pct, reverse=True)
+        baseline.bundles.append(ProfilerBundle(run_id=f"profile_run_{i + 1}", symbols=rows))
+    share = {r.symbol_id: r.inclusive_pct / 100 for r in baseline.bundles[0].symbols}
+    baseline.report = BaselineReport(timings=[
+        BaselineTiming(key=sid, median_wall_s=statistics.median(times), share=share.get(sid, 0.0))
+        for sid, times in wall.items()
+    ])
+
+
+def tests_for(baseline: Baseline, sid: str, config: OptimizationStageConfig) -> list[str]:
+    """The passing tests that spend the most time in a function."""
+    if baseline.whole_suite:
+        return sorted(baseline.passed)
+    tests = baseline.tests_by_symbol.get(sid, {})
+    return sorted(tests, key=lambda t: tests[t], reverse=True)[: config.tests_per_hotspot]
+
+
+def benchmark_pair(
+    project: Workspace,
+    sid: str,
+    old: str,
+    new: str,
+    tests: list[str],
+    baseline: Baseline,
+    config: OptimizationStageConfig,
+    pairs: int,
+    samples: tuple[dict[str, list[float]], dict[str, list[float]]] | None = None,
+) -> tuple[dict[str, list[float]], dict[str, list[float]]]:
+    """Time both versions in alternating processes, so slow drift affects them equally.
+
+    Returns {key: samples} for each version. "tests" is the total over all tests; every test
+    that is long enough also gets its own key. The file is left as `new`.
+    """
+    rel, qualname = split_symbol_id(sid)
+    if isinstance(project, ForeignProject):
+        return project.benchmark(rel, qualname, old, new, pairs, samples, set(tests), baseline.timeout)
+    result = samples or ({}, {})
+    durations = {t: baseline.durations[t] for t in tests}
+    guarded = [t for t in tests if durations[t] >= config.min_secondary_test_s] if len(tests) > 1 else []
+    try:
+        for i in range(pairs):
+            for side in ((0, 1) if i % 2 == 0 else (1, 0)):
+                project.write(rel, new if side else old)
+                run = project.probe(
+                    "bench", tests=tests, durations=durations, timeout=baseline.timeout,
+                    seconds=config.benchmark_seconds, max_repeats=config.max_repeats,
+                )
+                if any(not run.samples.get(t) for t in tests):
+                    raise ProjectError("a test failed while it was being timed")
+                best = {t: min(run.samples[t]) for t in tests}
+                result[side].setdefault("tests", []).append(sum(best.values()))
+                for t in guarded:
+                    result[side].setdefault(t, []).append(best[t])
+    finally:
+        project.write(rel, new)
+    return result
+
+
+def record_behavior(project: Workspace, sid: str, tests: list[str], baseline: Baseline) -> ProbeResult:
+    """Run the tests while noting what the function returned for each set of arguments."""
+    rel, qualname = split_symbol_id(sid)
+    return project.probe(
+        "record", tests=tests, timeout=baseline.timeout * 4,
+        file=rel, qualname=qualname, function=qualname.rpartition(".")[2],
+    )
+
+
+def compare_behavior(before: list[ProbeResult], after: ProbeResult) -> tuple[int, int]:
+    """(matching, different) inputs. Inputs whose results varied between runs are ignored."""
+    same = different = 0
+    votes: Counter[str] = Counter()
+    for run in before:
+        votes.update(k for k, v in run.records.items() if len(v) == 1 and v == before[0].records.get(k))
+    for key, count in votes.items():
+        if count == len(before) and key in after.records:
+            if after.records[key] == before[0].records[key]:
+                same += 1
+            else:
+                different += 1
+    return same, different
+
+
+def check_tests(run: ProbeResult, expected: set[str]) -> str:
+    """Empty when every expected test passed, otherwise what went wrong."""
+    if run.timed_out:
+        return "the tests ran far longer than before"
+    if not run.completed:
+        return f"the tests stopped early: {run.output[-300:]}"
+    broken = sorted(t for t in expected if run.outcomes.get(t) != "passed")
+    return f"{len(broken)} test(s) no longer pass, e.g. {broken[0]}" if broken else ""

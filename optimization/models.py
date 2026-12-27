@@ -167,6 +167,7 @@ class PatchCandidate(BaseModel):
     rationale: str = ""
     tests_passed: bool | None = None
     equivalence_ok: bool | None = None
+    assumptions: list[str] = Field(default_factory=list)
 
 
 class CandidateBatch(BaseModel):

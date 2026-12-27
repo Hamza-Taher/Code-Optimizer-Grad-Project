@@ -1,4 +1,4 @@
-"""Supported language ecosystems for optimization sandbox adapters."""
+"""Languages Stage 3 can optimize, and how to recognize their projects."""
 
 from __future__ import annotations
 

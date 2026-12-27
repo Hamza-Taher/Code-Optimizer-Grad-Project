@@ -1,0 +1,165 @@
+AI Code Cleaning, Testing & Optimization Platform  |  System Architecture Graduation Project  |  October 2026
+Page 1
+System ArchitectureAI Code Cleaning, Testing & Optimization Platform
+A web application with a multi-agent AI core. The user uploads a project; the system improves it in three
+verified stages — cleaning, testing, optimization — checks the whole result again in a final testing step, and
+returns a final diff with reports. Six layers: requests flow down, results flow back up.
+
+AI Code Cleaning, Testing & Optimization Platform  |  System Architecture Graduation Project  |  October 2026
+Page 2
+1  The six layers
+Layer Role Components
+1. User interface Upload, configure, chat, review results Dashboard, project upload, configuration, chat assistant,
+live progress, diff and results
+2. Backend / API gateway Single entry point; protects the system
+before any AI runs
+Auth and permissions, project management, request
+validation, upload scanning (secrets), job submission, live
+updates
+3. Workflow orchestrator Runs the job reliably; deterministic
+software, not an LLM
+Workflow state, task scheduling, agent routing, retries
+and timeouts, approval gates, rollback to snapshot
+4. AI and multi-agent
+layer
+Plans and performs the work Supervisor, Repo analyzer, Baseline (Step 0), Cleaning,
+Testing, Optimization, Final testing (Step 4), result
+package
+5. Shared services Used by all agents Code intelligence, execution sandbox (no network),
+observability, model gateway (routing, prompts,
+guardrails) connected to external LLM providers
+6. Data and storage Remembers everything Metadata DB, object storage, code snapshots (v0, v1,
+v2), workflow state, logs and traces, reports,
+benchmarks
+Supervisor vs. orchestrator
+The orchestrator is deterministic software: state, timeouts, retry limits, approvals, rollback. The supervisor is the AI
+planner: it decides what happens next and, when retries run out, whether to skip a change or ask the user. It never edits
+code.
+2  The AI pipeline
+Red = gates (decided by tools in the sandbox). Yellow = code snapshots: v0 original, v1 cleaned, v2 optimized. Step 4 rebuilds from
+scratch and re-runs everything; if anything fails, the last change is rolled back and the check runs again.
+AI Code Cleaning, Testing & Optimization Platform  |  System Architecture Graduation Project  |  October 2026
+Page 3
+3  Agents, inputs, outputs and gates
+Step Agent Role Receives Produces
+Plan Supervisor Plans, delegates, monitors, decides
+on failures
+Configuration, profile,
+step reports
+Plan, decisions, final
+result package
+Repo analyzer Understands the project before
+anything runs: language, build and
+test commands, risky modules, files
+to skip, injection text
+Code map, repository,
+configuration
+Project profile and a
+sandbox-verified build
+recipe
+Step 0 Test writer +
+sandbox
+Runs existing tests, records current
+behavior as tests, measures timings
+Snapshot v0, profile,
+build recipe
+Baseline suite and
+report
+Stage 1
+Cleaning
+Triage agent Ranks issues by risk and value Code map, lint and
+complexity reports
+Ranked issue list
+Refactor agent Applies one small fix at a time One issue and its
+context
+Small patch
+Cleaning critic Checks behavior and API drift;
+approves or rejects
+Patch, API signatures,
+test results
+Approve or reject with
+reason
+Stage 2
+Testing
+Test strategist Finds risky, uncovered code and
+plans what to test
+Snapshot v1, coverage,
+code map
+Test plan
+Test writer Writes tests from behavior One plan item and its
+context
+New test files
+Failure analyst Is the test or the code wrong? Bad
+test, real bug (reported, never
+silently fixed), or flaky
+Failing test, output,
+code under test
+Verdict
+Stage 3
+Optimization
+Hotspot analyst Turns profiles into hypotheses;
+finds bottlenecks
+Snapshot v1, tests,
+profiler output
+Ranked hotspots with
+hypotheses
+Optimizer (best
+of N)
+Generates N candidate patches in
+parallel, keeps the fastest
+One hotspot and its
+context
+N candidates
+Performance
+critic
+Checks equivalence and real gain;
+picks the winner or rejects all
+Candidates, test and
+benchmark results
+Best qualifying
+candidate
+Step 4
+Final testing
+Test executor +
+Failure analyst +
+sandbox
+Rebuilds from scratch, runs all the
+tests again, compares old and new
+output, measures speed again
+Snapshot v2, all tests,
+baseline timings
+Final test results and
+before / after metrics
+Result Supervisor Compiles the result package Stage reports, final test
+results, metrics
+Final diff, stage reports,
+final test results, before
+and after metrics,
+rollback points
+Gate Passes when
+Gate 0 (Baseline) Original code builds and the baseline tests pass; this suite then gates every later stage.
+Gate 1 (Cleaning) Project builds, all baseline tests pass, quality metrics are not worse.
+Gate 2 (Testing) All tests pass on snapshot v1; coverage and mutation score meet the targets.
+Gate 3 (Optimization) All tests pass and the measured speedup is real (above run-to-run noise). If no candidate qualifies,
+the hotspot is left unchanged.
+Gate 4 (Final testing) Project rebuilds from scratch, all tests pass again, old and new output match, and the speed is
+measured again. If anything fails, the last change is rolled back and this check runs again.
+A failed gate returns the work to the same stage with a failure report, up to the allowed retries; then the supervisor skips the
+change or asks the user.
+AI Code Cleaning, Testing & Optimization Platform  |  System Architecture Graduation Project  |  October 2026
+Page 4
+4  Shared services and safety mechanisms
+Component What it provides
+Code intelligence Parses code, maps dependencies, retrieves context for each agent
+Execution sandbox Isolated build, test, mutation, profiling and benchmarking; no network, CPU/memory/time limits
+Model gateway The only door to external LLM providers; routing, prompts, guardrails, usage tracking
+Observability Traces, cost and agent logs so every decision can be inspected
+Snapshots and rollback Every code-changing step is a git commit; the orchestrator can restore any earlier snapshot
+Final verification After optimization the project is rebuilt from scratch and every test runs again; a failure rolls back
+the last change and the check repeats
+Untrusted input handling Repository text is treated as data, never instructions; secrets are scanned before code reaches an
+LLM
+Human control Optional approval gates at every stage; real bugs are reported, not silently fixed
+Architecture in four lines
+1) A baseline test suite gates every stage. 2) Separate agents write and approve changes. 3) Deterministic tools verify
+every result, including a final full re-test. 4) Reversible snapshots let any step be undone.

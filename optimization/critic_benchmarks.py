@@ -8,7 +8,6 @@ import statistics
 from typing import Sequence
 
 from optimization.models import (
-    BaselineReport,
     BenchmarkIterationStats,
     Gate3CheckResult,
     RegressionViolation,
@@ -157,18 +156,3 @@ def benchmark_iteration_stats(
         warmup_discarded=config.benchmark_warmup,
         measure_iterations=len(c),
     )
-
-
-def baseline_medians_from_report(
-    report: BaselineReport,
-    *,
-    iterations: int = 10,
-) -> dict[str, list[float]]:
-    """Synthesize iteration samples from baseline medians (for stub O3 paths)."""
-    out: dict[str, list[float]] = {}
-    for row in report.timings:
-        base = row.median_wall_s
-        jitter = max(base * 0.02, 1e-6)
-        samples = [base + (i - iterations / 2) * (jitter / iterations) for i in range(iterations + 3)]
-        out[row.key] = samples
-    return out

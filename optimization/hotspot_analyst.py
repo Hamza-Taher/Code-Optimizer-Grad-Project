@@ -39,6 +39,8 @@ def enrich_item(
     llm_context: dict[str, Any] | None = None,
 ) -> HotspotPlanItem:
     if llm_callback is None:
+        if item.hypothesis:
+            return item.model_copy(update={"constraints": ["preserve_public_api"]})
         hypothesis, tags = _template_hypothesis(item)
         return item.model_copy(
             update={"hypothesis": hypothesis, "proposed_approaches": tags, "constraints": ["preserve_public_api"]}
