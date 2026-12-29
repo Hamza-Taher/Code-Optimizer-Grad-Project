@@ -1,0 +1,30 @@
+{
+  "imports": [
+    "from pkg.a import classify"
+  ],
+  "test_code": "def test_classify_zero():\n    assert classify(0) == RECORD_1\n\n\ndef test_classify_positive():\n    assert classify(7) == RECORD_2\n",
+  "scenarios": [
+    "zero returns the zero label",
+    "a positive number returns the positive label"
+  ],
+  "needs_recording": [
+    {
+      "name": "RECORD_1",
+      "call": "classify(0)",
+      "note": "label for zero"
+    },
+    {
+      "name": "RECORD_2",
+      "call": "classify(7)",
+      "note": "label for positive"
+    }
+  ],
+  "target": "pkg/a.py::classify",
+  "kind": "characterization",
+  "flagged": false,
+  "attempt": 1,
+  "model": "gemini-3.8-flash",
+  "llm_calls": 1,
+  "tokens_in": 850,
+  "tokens_out": 210
+}

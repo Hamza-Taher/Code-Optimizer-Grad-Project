@@ -1,0 +1,873 @@
+{
+  "root": "..\\boltons",
+  "fingerprint": "926e53362004d19f552cc4f3968d6be25fca06ade7c66a74844556b7e2f444ef",
+  "framework": {
+    "language": "python",
+    "name": "pytest",
+    "test_dir": "tests",
+    "file_pattern": "test_*.py",
+    "function_prefix": "test_",
+    "uses_fixtures": true,
+    "uses_parametrize": true,
+    "uses_mock": true
+  },
+  "packs": [
+    {
+      "target": "boltons/listutils.py::BarrelList.__contains__",
+      "file": "boltons/listutils.py",
+      "module": "boltons.listutils",
+      "qualname": "BarrelList.__contains__",
+      "lineno": 240,
+      "source": "def __contains__(self, item):\n    for cur in self.lists:\n        if item in cur:\n            return True\n    return False",
+      "signature": "def __contains__(self, item)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        241,
+        242,
+        243,
+        244
+      ],
+      "missing_branches": [
+        "line 241 -> 242",
+        "line 241 -> 244",
+        "line 242 -> 241",
+        "line 242 -> 243"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 241 -> 242, line 241 -> 244, line 242 -> 241, line 242 -> 243"
+          ],
+          "flagged": false
+        },
+        {
+          "kind": "property",
+          "instructions": [
+            "Hypothesis property: never raises on valid input, plus a round trip or idempotence if the function's name or docstring suggests one."
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_listutils.py",
+          "name": "test_splay_list",
+          "source": "def test_splay_list():\n    splay = SplayList(range(10))\n    splay.swap(0, 9)\n    assert splay[0] == 9\n    assert splay[-1] == 0\n\n    splay.shift(-2)\n    assert splay[0] == 8\n    assert splay[-1] == 0\n    assert len(splay) == 10"
+        },
+        {
+          "file": "tests/test_listutils.py",
+          "name": "test_barrel_list",
+          "source": "def test_barrel_list():\n    bl = BarrelList()\n    bl.insert(0, 0)\n    assert bl[0] == 0\n    assert len(bl) == 1\n    bl.insert(1, 1)\n    assert list(bl) == [0, 1]\n    bl.insert(0, -1)\n    assert list(bl) == [-1, 0, 1]\n    bl.extend(range(int(1e5)))\n    assert len(bl) == (1e5 + 3)\n    bl._balance_list(0)\n    assert len(bl) == (1e5 + 3)\n    bl.pop(50000)\n    assert len(bl) == (1e5 + 3 - 1)\n\n    bl2 = BarrelList(TEST_INTS)\n    bl2.sort()\n    assert list(bl2[:5]) == [0, 74, 80, 96, 150]\n    assert list(bl2[:-5:-1]) == [50508, 46607, 46428, 43442]\n\n    # a hundred thousand integers\n    bl3 = BarrelList(range(int(1e5)))\n    for i in range(10000):\n        # move the middle ten thou to the beginning\n        bl3.insert(0, bl3.pop(len(bl3) // 2))\n    assert len(bl3) == 1e5  # length didn't change\n    assert bl3[0] == 40001  # first value changed as expected\n    assert bl3[-1] == sorted(bl3)[-1]  # last value didn't change\n\n    del bl3[10:5000]\n    assert bl3[0] == 40001\n    assert len(bl3) == 1e5 - (5000 - 10)  # length stayed co\n    bl3[:20:2] = range(0, -10, -1)\n    assert bl3[6] == -3  # some truly tricky stepping/slicing works"
+        },
+        {
+          "file": "tests/test_listutils.py",
+          "name": "test_barrel_list_insert_before_start_matches_list",
+          "source": "def test_barrel_list_insert_before_start_matches_list():\n    bl = BarrelList(range(int(1e5)))\n    bl._balance_list(0)\n\n    bl.insert(-int(1e9), 'start')\n\n    assert bl[0] == 'start'\n    assert len(bl) == int(1e5) + 1"
+        }
+      ]
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.update",
+      "file": "boltons/urlutils.py",
+      "module": "boltons.urlutils",
+      "qualname": "OrderedMultiDict.update",
+      "lineno": 1191,
+      "source": "def update(self, E, **F):\n    \"\"\"Add items from a dictionary or iterable (and/or keyword arguments),\n    overwriting values under an existing key. See\n    :meth:`dict.update` for more details.\n    \"\"\"\n    # E and F are throwback names to the dict() __doc__\n    if E is self:\n        return\n    self_add = self.add\n    if isinstance(E, OrderedMultiDict):\n        for k in E:\n            if k in self:\n                del self[k]\n        for k, v in E.iteritems(multi=True):\n            self_add(k, v)\n    elif callable(getattr(E, 'keys', None)):\n        for k in E.keys():\n            self[k] = E[k]\n    else:\n        seen = set()\n        seen_add = seen.add\n        for k, v in E:\n            if k not in seen:\n                if k in self:\n                    del self[k]\n                seen_add(k)\n            self_add(k, v)\n    for k in F:\n        self[k] = F[k]\n    return",
+      "signature": "def update(self, E, **F)",
+      "docstring": "Add items from a dictionary or iterable (and/or keyword arguments),\noverwriting values under an existing key. See\n:meth:`dict.update` for more details.",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        1197,
+        1198,
+        1199,
+        1200,
+        1201,
+        1202,
+        1203,
+        1204,
+        1205,
+        1206,
+        1207,
+        1208,
+        1210,
+        1211,
+        1212,
+        1213,
+        1214,
+        1215,
+        1216,
+        1217,
+        1218,
+        1219,
+        1220
+      ],
+      "missing_branches": [
+        "line 1197 -> 1198",
+        "line 1197 -> 1199",
+        "line 1200 -> 1201",
+        "line 1200 -> 1206",
+        "line 1201 -> 1202",
+        "line 1201 -> 1204",
+        "line 1202 -> 1201",
+        "line 1202 -> 1203",
+        "line 1204 -> 1205",
+        "line 1204 -> 1218",
+        "line 1206 -> 1207",
+        "line 1206 -> 1210",
+        "line 1207 -> 1208",
+        "line 1207 -> 1218",
+        "line 1212 -> 1213",
+        "line 1212 -> 1218",
+        "line 1213 -> 1214",
+        "line 1213 -> 1217",
+        "line 1214 -> 1215",
+        "line 1214 -> 1216",
+        "line 1218 -> 1219",
+        "line 1218 -> 1220"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 1197 -> 1198, line 1197 -> 1199, line 1200 -> 1201, line 1200 -> 1206, line 1201 -> 1202, line 1201 -> 1204, line 1202 -> 1201, line 1202 -> 1203, line 1204 -> 1205, line 1204 -> 1218, line 1206 -> 1207, line 1206 -> 1210, line 1207 -> 1208, line 1207 -> 1218, line 1212 -> 1213, line 1212 -> 1218, line 1213 -> 1214, line 1213 -> 1217, line 1214 -> 1215, line 1214 -> 1216, line 1218 -> 1219, line 1218 -> 1220"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/urlutils.py::OrderedMultiDict.__ior__",
+          "snippet": "def __ior__(self, other):\n    self.update(other)\n    return self"
+        },
+        {
+          "caller": "boltons/urlutils.py::OrderedMultiDict.__init__",
+          "snippet": "def __init__(self, *args, **kwargs):\n    if len(args) > 1:\n        raise TypeError('%s expected at most 1 argument, got %s'\n                        % (self.__class__.__name__, len(args)))\n    super().__init__()\n\n    if args:\n        self.update_extend(args[0])\n    if kwargs:\n        self.update(kwargs)"
+        },
+        {
+          "caller": "boltons/urlutils.py::URL.from_parts",
+          "snippet": "def from_parts(cls, scheme=None, host=None, path_parts=(), query_params=(),\n               fragment='', port=None, username=None, password=None):\n    \"\"\"Build a new URL from parts. Note that the respective arguments are\n    not in the order they would appear in a URL:\n\n    Args:\n       scheme (str): The scheme of a URL, e.g., 'http'\n       host (str): The host string, e.g., 'hatnote.com'\n       path_parts (tuple): The individual text segments of the\n         path, e.g., ('post', '123')\n       query_params (dict): An OMD, dict, or list of (key, value)\n         pairs representing the keys and values of the URL's query\n         parameters.\n       fragment (str): The fragment of the URL, e.g., 'anchor1'\n       port (int): The integer port of URL, automatic defaults are\n    # ..."
+        }
+      ],
+      "existing_tests": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_basic",
+          "source": "def test_update_basic():\n    omd = OMD(_ITEMSETS[1])\n    omd2 = OMD({'a': 10})\n    omd.update(omd2)\n    assert omd['a'] == 10\n    assert omd.getlist('a') == [10]\n\n    omd2_c = omd2.copy()\n    omd2_c.pop('a')\n    assert omd2 != omd2_c"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update",
+          "source": "def test_update():\n    for first, second in zip(_ITEMSETS, _ITEMSETS[1:]):\n        omd1 = OMD(first)\n        omd2 = OMD(second)\n        ref1 = dict(first)\n        ref2 = dict(second)\n\n        omd1.update(omd2)\n        ref1.update(ref2)\n        assert omd1.todict() == ref1\n\n        omd1_repr = repr(omd1)\n        omd1.update(omd1)\n        assert omd1_repr == repr(omd1)"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_extend",
+          "source": "def test_update_extend():\n    for first, second in zip(_ITEMSETS, _ITEMSETS[1:] + [[]]):\n        omd1 = OMD(first)\n        omd2 = OMD(second)\n        ref = dict(first)\n        orig_keys = set(omd1)\n\n        ref.update(second)\n        omd1.update_extend(omd2)\n        for k in omd2:\n            assert len(omd1.getlist(k)) >= len(omd2.getlist(k))\n\n        assert omd1.todict() == ref\n        assert orig_keys <= set(omd1)"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_ior",
+          "source": "def test_ior():\n    omd_a = OMD(_ITEMSETS[1])\n    omd_b = OMD(_ITEMSETS[2])\n    omd_c = OMD(_ITEMSETS[1])\n\n    omd_a_id = id(omd_a)\n    omd_a |= omd_b\n    omd_c.update(omd_b)\n\n    assert omd_a_id == id(omd_a)\n    assert omd_a == omd_c"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_iterable_repeated_new_key",
+          "source": "@pytest.mark.parametrize('omd_type', [OMD, QueryParamDict])\ndef test_update_iterable_repeated_new_key(omd_type):\n    omd = omd_type()\n    omd.update([('a', 1), ('a', 3)])\n    assert omd.getlist('a') == [1, 3]\n\n    omd = omd_type([('a', 0), ('b', 0)])\n    omd.update([('a', 1), ('c', 2), ('a', 3), ('c', 4)])\n    assert omd.getlist('a') == [1, 3]\n    assert omd.getlist('c') == [2, 4]\n    assert omd.getlist('b') == [0]"
+        }
+      ],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_basic",
+          "source": "def test_update_basic():\n    omd = OMD(_ITEMSETS[1])\n    omd2 = OMD({'a': 10})\n    omd.update(omd2)\n    assert omd['a'] == 10\n    assert omd.getlist('a') == [10]\n\n    omd2_c = omd2.copy()\n    omd2_c.pop('a')\n    assert omd2 != omd2_c"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update",
+          "source": "def test_update():\n    for first, second in zip(_ITEMSETS, _ITEMSETS[1:]):\n        omd1 = OMD(first)\n        omd2 = OMD(second)\n        ref1 = dict(first)\n        ref2 = dict(second)\n\n        omd1.update(omd2)\n        ref1.update(ref2)\n        assert omd1.todict() == ref1\n\n        omd1_repr = repr(omd1)\n        omd1.update(omd1)\n        assert omd1_repr == repr(omd1)"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_extend",
+          "source": "def test_update_extend():\n    for first, second in zip(_ITEMSETS, _ITEMSETS[1:] + [[]]):\n        omd1 = OMD(first)\n        omd2 = OMD(second)\n        ref = dict(first)\n        orig_keys = set(omd1)\n\n        ref.update(second)\n        omd1.update_extend(omd2)\n        for k in omd2:\n            assert len(omd1.getlist(k)) >= len(omd2.getlist(k))\n\n        assert omd1.todict() == ref\n        assert orig_keys <= set(omd1)"
+        }
+      ]
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict.iterkeys",
+      "file": "boltons/dictutils.py",
+      "module": "boltons.dictutils",
+      "qualname": "FastIterOrderedMultiDict.iterkeys",
+      "lineno": 739,
+      "source": "def iterkeys(self, multi=False):\n    next_link = NEXT if multi else SNEXT\n    root = self.root\n    curr = root[next_link]\n    while curr is not root:\n        yield curr[KEY]\n        curr = curr[next_link]",
+      "signature": "def iterkeys(self, multi=False)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        740,
+        741,
+        742,
+        743,
+        744,
+        745
+      ],
+      "missing_branches": [
+        "line 743 -> -739",
+        "line 743 -> 744"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 743 -> -739, line 743 -> 744"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.__iter__",
+          "snippet": "def __iter__(self):\n    return self.iterkeys()"
+        },
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.keys",
+          "snippet": "def keys(self, multi=False):\n    \"\"\"Returns a list containing the output of :meth:`iterkeys`.  See\n    that method's docs for more details.\n    \"\"\"\n    return list(self.iterkeys(multi=multi))"
+        },
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.iteritems",
+          "snippet": "def iteritems(self, multi=False):\n    \"\"\"Iterate over the OMD's items in insertion order. By default,\n    yields only the most-recently inserted value for each key. Set\n    *multi* to ``True`` to get all inserted items.\n    \"\"\"\n    root = self.root\n    curr = root[NEXT]\n    if multi:\n        while curr is not root:\n            yield curr[KEY], curr[VALUE]\n            curr = curr[NEXT]\n    else:\n        for key in self.iterkeys():\n            yield key, self[key]"
+        }
+      ],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_dict_init",
+          "source": "def test_dict_init():\n    d = dict(_ITEMSETS[1])\n    omd = OMD(d)\n\n    assert omd['a'] == 1\n    assert omd['b'] == 2\n    assert omd['c'] == 3\n\n    assert len(omd) == 3\n    assert omd.getlist('a') == [1]\n    assert omd == d"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_todict",
+          "source": "def test_todict():\n    omd = OMD(_ITEMSETS[2])\n    assert len(omd) == 1\n    assert omd['A'] == 'One'\n\n    d = omd.todict(multi=True)\n    assert len(d) == 1\n    assert d['A'] == ['One', 'One', 'One']\n\n    flat = omd.todict()\n    assert flat['A'] == 'One'\n\n    for itemset in _ITEMSETS:\n        omd = OMD(itemset)\n        d = dict(itemset)\n\n        flat = omd.todict()\n        assert flat == d\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_eq",
+          "source": "def test_eq():\n    omd = OMD(_ITEMSETS[3])\n    assert omd == omd\n    assert not (omd != omd)\n\n    omd2 = OMD(_ITEMSETS[3])\n    assert omd == omd2\n    assert omd2 == omd\n    assert not (omd != omd2)\n\n    d = dict(_ITEMSETS[3])\n    assert d == omd\n    omd3 = OMD(d)\n    assert omd != omd3"
+        }
+      ]
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.__init__",
+      "file": "boltons/urlutils.py",
+      "module": "boltons.urlutils",
+      "qualname": "OrderedMultiDict.__init__",
+      "lineno": 1077,
+      "source": "def __init__(self, *args, **kwargs):\n    if len(args) > 1:\n        raise TypeError('%s expected at most 1 argument, got %s'\n                        % (self.__class__.__name__, len(args)))\n    super().__init__()\n\n    if args:\n        self.update_extend(args[0])\n    if kwargs:\n        self.update(kwargs)",
+      "signature": "def __init__(self, *args, **kwargs)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge",
+        "error"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        1078,
+        1079,
+        1081,
+        1083,
+        1084,
+        1085,
+        1086
+      ],
+      "missing_branches": [
+        "line 1078 -> 1079",
+        "line 1078 -> 1081",
+        "line 1083 -> 1084",
+        "line 1083 -> 1085",
+        "line 1085 -> -1077",
+        "line 1085 -> 1086"
+      ],
+      "callee_signatures": [
+        "def update_extend(self, E, **F)  # boltons/dictutils.py::OrderedMultiDict.update_extend",
+        "def update_extend(self, E, **F)  # boltons/urlutils.py::OrderedMultiDict.update_extend"
+      ],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Invalid input; assert only the exception TYPE with pytest.raises, not the message.",
+            "Uncovered branches to reach: line 1078 -> 1079, line 1078 -> 1081, line 1083 -> 1084, line 1083 -> 1085, line 1085 -> -1077, line 1085 -> 1086"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_urlutils.py",
+          "name": "test_regex",
+          "source": "def test_regex(test_url):\n    match = _URL_RE.match(test_url)\n    assert match.groupdict()"
+        },
+        {
+          "file": "tests/test_urlutils.py",
+          "name": "test_roundtrip",
+          "source": "def test_roundtrip(test_url):\n    result = URL(test_url).to_text(full_quote=True)\n    assert test_url == result"
+        },
+        {
+          "file": "tests/test_urlutils.py",
+          "name": "test_basic",
+          "source": "def test_basic():\n    u1 = URL('http://googlewebsite.com/e-shops.aspx')\n    assert isinstance(u1.to_text(), str)\n    assert u1.host == 'googlewebsite.com'"
+        }
+      ]
+    },
+    {
+      "target": "boltons/fileutils.py::atomic_rename",
+      "file": "boltons/fileutils.py",
+      "module": "boltons.fileutils",
+      "qualname": "atomic_rename",
+      "lineno": 315,
+      "source": "def atomic_rename(src, dst, overwrite=False):\n    \"Rename *src* to *dst*, replacing *dst* if *overwrite is True\"\n    if overwrite:\n        os.rename(src, dst)\n    else:\n        os.link(src, dst)\n        os.unlink(src)\n    return",
+      "signature": "def atomic_rename(src, dst, overwrite=False)",
+      "docstring": "Rename *src* to *dst*, replacing *dst* if *overwrite is True",
+      "test_types": [
+        "unit",
+        "edge",
+        "security"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        317,
+        318,
+        320,
+        321,
+        322
+      ],
+      "missing_branches": [
+        "line 317 -> 318",
+        "line 317 -> 320"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Mock the dangerous call (subprocess, network, file delete) and assert it is made with the expected arguments.",
+            "Uncovered branches to reach: line 317 -> 318, line 317 -> 320"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/fileutils.py::AtomicSaver.__exit__",
+          "snippet": "def __exit__(self, exc_type, exc_val, exc_tb):\n    failed = exc_type is not None\n    try:\n        if self.part_file:\n            # Ensure data is flushed and synced to disk before closing\n            try:\n                self.part_file.flush()\n                os.fsync(self.part_file.fileno())\n            finally:\n                self.part_file.close()\n        if not failed:\n            atomic_rename(self.part_path, self.dest_path,\n                          overwrite=self.overwrite)\n    except BaseException:\n        failed = True\n    # ..."
+        }
+      ],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_fileutils.py",
+          "name": "test_fileperms",
+          "source": "def test_fileperms():\n    up = FilePerms()\n    up.other = ''\n    up.user = 'xrw'\n    up.group = 'rrrwx'\n    try:\n        up.other = 'nope'\n    except ValueError:\n        # correctly raised ValueError on invalid chars\n        pass\n\n    assert repr(up) == \"FilePerms(user='rwx', group='rwx', other='')\"\n    assert up.user == 'rwx'\n    assert oct(int(up)) == '0o770'\n\n    assert int(FilePerms()) == 0"
+        },
+        {
+          "file": "tests/test_fileutils.py",
+          "name": "test_fileperms_from_int_leading_zero_groups",
+          "source": "def test_fileperms_from_int_leading_zero_groups():\n    assert int(FilePerms.from_int(0o007)) == 0o007\n    assert FilePerms.from_int(0o070).group == 'rwx'\n    assert FilePerms.from_int(0o070).user == ''"
+        },
+        {
+          "file": "tests/test_fileutils.py",
+          "name": "test_fileperms_revoke",
+          "source": "def test_fileperms_revoke():\n    fp = FilePerms(user='rw', other='r')\n    fp.other = ''\n    assert int(fp) == 0o600\n    fp.user = 'r'\n    assert int(fp) == 0o400"
+        }
+      ]
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict.iteritems",
+      "file": "boltons/dictutils.py",
+      "module": "boltons.dictutils",
+      "qualname": "FastIterOrderedMultiDict.iteritems",
+      "lineno": 731,
+      "source": "def iteritems(self, multi=False):\n    next_link = NEXT if multi else SNEXT\n    root = self.root\n    curr = root[next_link]\n    while curr is not root:\n        yield curr[KEY], curr[VALUE]\n        curr = curr[next_link]",
+      "signature": "def iteritems(self, multi=False)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        732,
+        733,
+        734,
+        735,
+        736,
+        737
+      ],
+      "missing_branches": [
+        "line 735 -> -731",
+        "line 735 -> 736"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 735 -> -731, line 735 -> 736"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.__getstate__",
+          "snippet": "def __getstate__(self):\n    return list(self.iteritems(multi=True))"
+        },
+        {
+          "caller": "boltons/dictutils.py::ManyToMany.__repr__",
+          "snippet": "def __repr__(self):\n    cn = self.__class__.__name__\n    return f'{cn}({list(self.iteritems())!r})'"
+        },
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.copy",
+          "snippet": "def copy(self):\n    \"Return a shallow copy of the dictionary.\"\n    return self.__class__(self.iteritems(multi=True))"
+        }
+      ],
+      "existing_tests": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_multi_correctness",
+          "source": "def test_multi_correctness():\n    size = 100\n    redun = 5\n\n    _rng = range(size)\n    _rng_redun = list(range(size//redun)) * redun\n    _pairs = zip(_rng_redun, _rng)\n\n    omd = OMD(_pairs)\n    for multi in (True, False):\n        vals = [x[1] for x in omd.iteritems(multi=multi)]\n        strictly_ascending = all([x < y for x, y in zip(vals, vals[1:])])\n        assert strictly_ascending\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_addlist",
+          "source": "def test_addlist():\n    omd = OMD()\n    omd.addlist('a', [1, 2, 3])\n    omd.addlist('b', [4, 5])\n\n    assert omd.keys() == ['a', 'b']\n    assert len(list(omd.iteritems(multi=True))) == 5\n\n    e_omd = OMD()\n    e_omd.addlist('a', [])\n    assert e_omd.keys() == []\n    assert len(list(e_omd.iteritems(multi=True))) == 0"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_addlist_iterator",
+          "source": "def test_addlist_iterator():\n    # the docstring promises \"tuples and other sequences and iterables work\",\n    # and a one-shot iterator used to leave the OMD internally inconsistent\n    omd = OMD()\n    omd.addlist('a', iter([1, 2, 3]))\n    omd.addlist('b', (x for x in [4, 5]))\n\n    assert omd.keys() == ['a', 'b']\n    assert omd.getlist('a') == [1, 2, 3]\n    assert omd.getlist('b') == [4, 5]\n    assert omd.get('a') == 3\n    assert len(list(omd.iteritems(multi=True))) == 5\n\n    e_omd = OMD()\n    e_omd.addlist('a', (x for x in []))\n    assert len(e_omd) == 0\n    assert e_omd.keys() == []\n    assert e_omd.get('a') is None"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_many_to_many",
+          "source": "def test_many_to_many():\n    m2m = ManyToMany()\n    assert len(m2m) == 0\n    assert not m2m\n    m2m.add(1, 'a')\n    assert m2m\n    m2m.add(1, 'b')\n    assert len(m2m) == 1\n    assert m2m[1] == frozenset(['a', 'b'])\n    assert m2m.inv['a'] == frozenset([1])\n    del m2m.inv['a']\n    assert m2m[1] == frozenset(['b'])\n    assert 1 in m2m\n    del m2m.inv['b']\n    assert 1 not in m2m\n    m2m[1] = ('a', 'b')\n    assert set(m2m.iteritems()) == {(1, 'a'), (1, 'b')}\n    m2m.remove(1, 'a')\n    m2m.remove(1, 'b')\n    assert 1 not in m2m\n    m2m.update([(1, 'a'), (2, 'b')])\n    assert m2m.get(2) == frozenset(('b',))\n    assert m2m.get(3) == frozenset(())\n    assert ManyToMany(['ab', 'cd']) == ManyToMany(['ba', 'dc']).inv\n    assert ManyToMany(ManyToMany(['ab', 'cd'])) == ManyToMany(['ab', 'cd'])\n\n    m2m = ManyToMany({'a': 'b'})\n    m2m.replace('a', 'B')\n    # also test the repr while we're at it\n    assert repr(m2m) == repr(ManyToMany([(\"B\", \"b\")]))\n    assert repr(m2m).startswith('ManyToMany(') and 'B' in repr(m2m)"
+        }
+      ],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_multi_correctness",
+          "source": "def test_multi_correctness():\n    size = 100\n    redun = 5\n\n    _rng = range(size)\n    _rng_redun = list(range(size//redun)) * redun\n    _pairs = zip(_rng_redun, _rng)\n\n    omd = OMD(_pairs)\n    for multi in (True, False):\n        vals = [x[1] for x in omd.iteritems(multi=multi)]\n        strictly_ascending = all([x < y for x, y in zip(vals, vals[1:])])\n        assert strictly_ascending\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_addlist",
+          "source": "def test_addlist():\n    omd = OMD()\n    omd.addlist('a', [1, 2, 3])\n    omd.addlist('b', [4, 5])\n\n    assert omd.keys() == ['a', 'b']\n    assert len(list(omd.iteritems(multi=True))) == 5\n\n    e_omd = OMD()\n    e_omd.addlist('a', [])\n    assert e_omd.keys() == []\n    assert len(list(e_omd.iteritems(multi=True))) == 0"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_addlist_iterator",
+          "source": "def test_addlist_iterator():\n    # the docstring promises \"tuples and other sequences and iterables work\",\n    # and a one-shot iterator used to leave the OMD internally inconsistent\n    omd = OMD()\n    omd.addlist('a', iter([1, 2, 3]))\n    omd.addlist('b', (x for x in [4, 5]))\n\n    assert omd.keys() == ['a', 'b']\n    assert omd.getlist('a') == [1, 2, 3]\n    assert omd.getlist('b') == [4, 5]\n    assert omd.get('a') == 3\n    assert len(list(omd.iteritems(multi=True))) == 5\n\n    e_omd = OMD()\n    e_omd.addlist('a', (x for x in []))\n    assert len(e_omd) == 0\n    assert e_omd.keys() == []\n    assert e_omd.get('a') is None"
+        }
+      ]
+    },
+    {
+      "target": "boltons/formatutils.py::BaseFormatField.__repr__",
+      "file": "boltons/formatutils.py",
+      "module": "boltons.formatutils",
+      "qualname": "BaseFormatField.__repr__",
+      "lineno": 264,
+      "source": "def __repr__(self):\n    cn = self.__class__.__name__\n    args = [self.fname]\n    if self.conv is not None:\n        args.extend([self.fspec, self.conv])\n    elif self.fspec != '':\n        args.append(self.fspec)\n    args_repr = ', '.join([repr(a) for a in args])\n    return f'{cn}({args_repr})'",
+      "signature": "def __repr__(self)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272
+      ],
+      "missing_branches": [
+        "line 267 -> 268",
+        "line 267 -> 269",
+        "line 269 -> 270",
+        "line 269 -> 271"
+      ],
+      "callee_signatures": [
+        "def append(self, item)  # boltons/listutils.py::BarrelList.append",
+        "def extend(self, iterable)  # boltons/listutils.py::BarrelList.extend",
+        "def extend(self, data)  # boltons/tableutils.py::Table.extend"
+      ],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 267 -> 268, line 267 -> 269, line 269 -> 270, line 269 -> 271"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_formatutils.py",
+          "name": "test_pos_infer",
+          "source": "def test_pos_infer():\n    for i, (tmpl, args, res) in enumerate(_PFATS):\n        converted = infer_positional_format_args(tmpl)\n        assert converted.format(*args) == res"
+        },
+        {
+          "file": "tests/test_formatutils.py",
+          "name": "test_get_fstr_args",
+          "source": "def test_get_fstr_args():\n    results = []\n    for t in _TEST_TMPLS:\n        inferred_t = infer_positional_format_args(t)\n        res = get_format_args(inferred_t)\n        assert res"
+        },
+        {
+          "file": "tests/test_formatutils.py",
+          "name": "test_split_fstr",
+          "source": "def test_split_fstr():\n    results = []\n    for t in _TEST_TMPLS:\n        res = split_format_str(t)\n        results.append(res)\n        assert res"
+        }
+      ]
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict._remove_all",
+      "file": "boltons/dictutils.py",
+      "module": "boltons.dictutils",
+      "qualname": "FastIterOrderedMultiDict._remove_all",
+      "lineno": 719,
+      "source": "def _remove_all(self, k):\n    cells = self._map.pop(k)\n    while cells:\n        cell = cells.pop()\n        if cell[PREV][SPREV][SNEXT] is cell:\n            cell[PREV][SPREV][SNEXT] = cell[NEXT]\n        elif cell[SNEXT] is cell[NEXT]:\n            cell[SPREV][SNEXT], cell[SNEXT][SPREV] = cell[SNEXT], cell[SPREV]\n\n        cell[PREV][NEXT], cell[NEXT][PREV] = cell[NEXT], cell[PREV]\n    cell[PREV][SNEXT] = cell[SNEXT]",
+      "signature": "def _remove_all(self, k)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        728,
+        729
+      ],
+      "missing_branches": [
+        "line 721 -> 722",
+        "line 721 -> 729",
+        "line 723 -> 724",
+        "line 723 -> 725",
+        "line 725 -> 726",
+        "line 725 -> 728"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 721 -> 722, line 721 -> 729, line 723 -> 724, line 723 -> 725, line 725 -> 726, line 725 -> 728"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.__delitem__",
+          "snippet": "def __delitem__(self, k):\n    super().__delitem__(k)\n    self._remove_all(k)"
+        },
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.__setitem__",
+          "snippet": "def __setitem__(self, k, v):\n    if super().__contains__(k):\n        self._remove_all(k)\n    self._insert(k, v)\n    super().__setitem__(k, [v])"
+        },
+        {
+          "caller": "boltons/dictutils.py::OrderedMultiDict.popall",
+          "snippet": "def popall(self, k, default=_MISSING):\n    \"\"\"Remove all values under key *k*, returning them in the form of\n    a list. Raises :exc:`KeyError` if the key is not present and no\n    *default* is provided.\n    \"\"\"\n    super_self = super()\n    if super_self.__contains__(k):\n        self._remove_all(k)\n    if default is _MISSING:\n        return super_self.pop(k)\n    return super_self.pop(k, default)"
+        }
+      ],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_dict_init",
+          "source": "def test_dict_init():\n    d = dict(_ITEMSETS[1])\n    omd = OMD(d)\n\n    assert omd['a'] == 1\n    assert omd['b'] == 2\n    assert omd['c'] == 3\n\n    assert len(omd) == 3\n    assert omd.getlist('a') == [1]\n    assert omd == d"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_todict",
+          "source": "def test_todict():\n    omd = OMD(_ITEMSETS[2])\n    assert len(omd) == 1\n    assert omd['A'] == 'One'\n\n    d = omd.todict(multi=True)\n    assert len(d) == 1\n    assert d['A'] == ['One', 'One', 'One']\n\n    flat = omd.todict()\n    assert flat['A'] == 'One'\n\n    for itemset in _ITEMSETS:\n        omd = OMD(itemset)\n        d = dict(itemset)\n\n        flat = omd.todict()\n        assert flat == d\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_eq",
+          "source": "def test_eq():\n    omd = OMD(_ITEMSETS[3])\n    assert omd == omd\n    assert not (omd != omd)\n\n    omd2 = OMD(_ITEMSETS[3])\n    assert omd == omd2\n    assert omd2 == omd\n    assert not (omd != omd2)\n\n    d = dict(_ITEMSETS[3])\n    assert d == omd\n    omd3 = OMD(d)\n    assert omd != omd3"
+        }
+      ]
+    },
+    {
+      "target": "boltons/setutils.py::IndexedSet.sort",
+      "file": "boltons/setutils.py",
+      "module": "boltons.setutils",
+      "qualname": "IndexedSet.sort",
+      "lineno": 491,
+      "source": "def sort(self, **kwargs):\n    \"sort() -> sort the contents of the set in-place\"\n    sorted_list = sorted(self, **kwargs)\n    if sorted_list == self.item_list:\n        return\n    self.item_list[:] = sorted_list\n    for i, item in enumerate(self.item_list):\n        self.item_index_map[item] = i\n    del self.dead_indices[:]",
+      "signature": "def sort(self, **kwargs)",
+      "docstring": "sort() -> sort the contents of the set in-place",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        493,
+        494,
+        495,
+        496,
+        497,
+        498,
+        499
+      ],
+      "missing_branches": [
+        "line 494 -> 495",
+        "line 494 -> 496",
+        "line 497 -> 498",
+        "line 497 -> 499"
+      ],
+      "callee_signatures": [
+        "def sorted(self, key=None, reverse=False)  # boltons/dictutils.py::OrderedMultiDict.sorted",
+        "def sorted(self, key=None, reverse=False)  # boltons/urlutils.py::OrderedMultiDict.sorted"
+      ],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 494 -> 495, line 494 -> 496, line 497 -> 498, line 497 -> 499"
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [],
+      "existing_tests": [],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_setutils.py",
+          "name": "test_indexed_set_basic",
+          "source": "def test_indexed_set_basic():\n    zero2nine = IndexedSet(range(10))\n    five2nine = zero2nine & IndexedSet(range(5, 15))\n    x = IndexedSet(five2nine)\n    x |= {10}\n\n    assert list(zero2nine) == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]\n    assert set(zero2nine) == {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}\n    assert list(five2nine) == [5, 6, 7, 8, 9]\n    assert x == IndexedSet([5, 6, 7, 8, 9, 10])\n    assert x[-1] == 10\n\n    assert zero2nine ^ five2nine == IndexedSet([0, 1, 2, 3, 4])\n\n    assert x[:3] == IndexedSet([5, 6, 7])\n    assert x[2:4:-1] == IndexedSet([8, 7])"
+        },
+        {
+          "file": "tests/test_setutils.py",
+          "name": "test_indexed_set_rsub",
+          "source": "def test_indexed_set_rsub():\n    \"From #252\"\n    assert (set('abc') - IndexedSet('bcd')) == {'a'}\n    assert (IndexedSet('abc') - IndexedSet('bcd')) == IndexedSet(['a'])\n    assert (frozenset('abc') - IndexedSet('bcd')) == frozenset(['a'])"
+        },
+        {
+          "file": "tests/test_setutils.py",
+          "name": "test_indexed_set_update_multiple_iterables",
+          "source": "@mark.parametrize('iterable_type', [list, tuple, iter])\ndef test_indexed_set_update_multiple_iterables(iterable_type):\n    items = IndexedSet([1])\n\n    result = items.update(iterable_type([2, 1, 3]), iterable_type([]),\n                          iterable_type([3, 4, 2]))\n\n    assert result is None\n    assert list(items) == [1, 2, 3, 4]"
+        }
+      ]
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.pop",
+      "file": "boltons/urlutils.py",
+      "module": "boltons.urlutils",
+      "qualname": "OrderedMultiDict.pop",
+      "lineno": 1290,
+      "source": "def pop(self, k, default=_MISSING):\n    \"\"\"Remove all values under key *k*, returning the most-recently\n    inserted value. Raises :exc:`KeyError` if the key is not\n    present and no *default* is provided.\n    \"\"\"\n    try:\n        return self.popall(k)[-1]\n    except KeyError:\n        if default is _MISSING:\n            raise KeyError(k)\n    return default",
+      "signature": "def pop(self, k, default=_MISSING)",
+      "docstring": "Remove all values under key *k*, returning the most-recently\ninserted value. Raises :exc:`KeyError` if the key is not\npresent and no *default* is provided.",
+      "test_types": [
+        "unit",
+        "edge",
+        "error"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "uncovered": 1.0,
+      "missing_lines": [
+        1295,
+        1296,
+        1298,
+        1299,
+        1300
+      ],
+      "missing_branches": [
+        "line 1298 -> 1299",
+        "line 1298 -> 1300"
+      ],
+      "callee_signatures": [
+        "def popall(self, k, default=_MISSING)  # boltons/dictutils.py::OrderedMultiDict.popall",
+        "def popall(self, k, default=_MISSING)  # boltons/urlutils.py::OrderedMultiDict.popall"
+      ],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Typical valid inputs; record the real output as the assertion.",
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Invalid input; assert only the exception TYPE with pytest.raises, not the message.",
+            "Uncovered branches to reach: line 1298 -> 1299, line 1298 -> 1300"
+          ],
+          "flagged": false
+        },
+        {
+          "kind": "property",
+          "instructions": [
+            "Hypothesis property: never raises on valid input, plus a round trip or idempotence if the function's name or docstring suggests one."
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "boltons/urlutils.py::OrderedMultiDict._remove",
+          "snippet": "def _remove(self, k):\n    values = self._map[k]\n    cell = values.pop()\n    cell[PREV][NEXT], cell[NEXT][PREV] = cell[NEXT], cell[PREV]\n    if not values:\n        del self._map[k]"
+        },
+        {
+          "caller": "boltons/urlutils.py::OrderedMultiDict._remove_all",
+          "snippet": "def _remove_all(self, k):\n    values = self._map[k]\n    while values:\n        cell = values.pop()\n        cell[PREV][NEXT], cell[NEXT][PREV] = cell[NEXT], cell[PREV]\n    del self._map[k]"
+        },
+        {
+          "caller": "boltons/urlutils.py::OrderedMultiDict.popall",
+          "snippet": "def popall(self, k, default=_MISSING):\n    \"\"\"Remove all values under key *k*, returning them in the form of\n    a list. Raises :exc:`KeyError` if the key is not present and no\n    *default* is provided.\n    \"\"\"\n    super_self = super()\n    if super_self.__contains__(k):\n        self._remove_all(k)\n    if default is _MISSING:\n        return super_self.pop(k)\n    return super_self.pop(k, default)"
+        }
+      ],
+      "existing_tests": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_copy",
+          "source": "def test_copy():\n    for itemset in _ITEMSETS:\n        omd = OMD(itemset)\n        omd_c = omd.copy()\n        assert omd == omd_c\n        if omd_c:\n            omd_c.pop(itemset[0][0])\n            assert omd != omd_c\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_basic",
+          "source": "def test_update_basic():\n    omd = OMD(_ITEMSETS[1])\n    omd2 = OMD({'a': 10})\n    omd.update(omd2)\n    assert omd['a'] == 10\n    assert omd.getlist('a') == [10]\n\n    omd2_c = omd2.copy()\n    omd2_c.pop('a')\n    assert omd2 != omd2_c"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_pop",
+          "source": "def test_pop():\n    omd = OMD()\n    omd.add('even', 0)\n    omd.add('odd', 1)\n    omd.add('even', 2)\n\n    assert omd.pop('odd') == 1\n    assert omd.pop('odd', 99) == 99\n    try:\n        omd.pop('odd')\n        assert False\n    except KeyError:\n        pass\n\n    assert len(omd) == 1\n    assert len(omd.items(multi=True)) == 2"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_one_to_one",
+          "source": "def test_one_to_one():\n    e = OneToOne({1:2})\n    def ck(val, inv):\n        assert (e, e.inv) == (val, inv)\n    ck({1:2}, {2:1})\n    e[2] = 3\n    ck({1:2, 2:3}, {3:2, 2:1})\n    e.clear()\n    ck({}, {})\n    e[1] = 1\n    ck({1:1}, {1:1})\n    e[1] = 2\n    ck({1:2}, {2:1})\n    e[3] = 2\n    ck({3:2}, {2:3})\n    del e[3]\n    ck({}, {})\n    e[1] = 2\n    e.inv[2] = 3\n    ck({3:2}, {2:3})\n    del e.inv[2]\n    ck({}, {})\n    assert OneToOne({1:2, 3:4}).copy().inv == {2:1, 4:3}\n    e[1] = 2\n    e.pop(1)\n    ck({}, {})\n    e[1] = 2\n    e.inv.pop(2)\n    ck({}, {})\n    e[1] = 2\n    e.popitem()\n    ck({}, {})\n    e.setdefault(1)\n    ck({1: None}, {None: 1})\n    e.inv.setdefault(2)\n    ck({1: None, None: 2}, {None: 1, 2: None})\n    e.clear()\n    e.update({})\n    ck({}, {})\n    e.update({1: 2}, cat=\"dog\")\n    # ..."
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_frozendict",
+          "source": "def test_frozendict():\n    efd = FrozenDict()\n    assert isinstance(efd, dict)\n    assert len(efd) == 0\n    assert not efd\n    assert repr(efd) == \"FrozenDict({})\"\n\n    data = {'a': 'A', 'b': 'B'}\n    fd = FrozenDict(data)\n\n    assert bool(fd)\n    assert len(fd) == 2\n    assert fd['a'] == 'A'\n    assert fd['b'] == 'B'\n    assert sorted(fd.keys()) == ['a', 'b']\n    assert sorted(fd.values()) == ['A', 'B']\n    assert sorted(fd.items()) == [('a', 'A'), ('b', 'B')]\n    assert 'a' in fd\n    assert 'c' not in fd\n\n    assert hash(fd)\n    fd_map = {'fd': fd}\n    assert fd_map['fd'] is fd\n\n    with pytest.raises(TypeError):\n        fd['c'] = 'C'\n    with pytest.raises(TypeError):\n        del fd['a']\n    with pytest.raises(TypeError):\n        fd.update(x='X')\n    with pytest.raises(TypeError):\n        fd.setdefault('x', [])\n    with pytest.raises(TypeError):\n        fd.pop('c')\n    with pytest.raises(TypeError):\n        fd.popitem()\n    with pytest.raises(TypeError):\n        fd.clear()\n\n\n    # ..."
+        }
+      ],
+      "fixtures": [
+        {
+          "name": "test_url",
+          "file": "tests/test_urlutils.py",
+          "scope": "module"
+        }
+      ],
+      "style_examples": [
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_copy",
+          "source": "def test_copy():\n    for itemset in _ITEMSETS:\n        omd = OMD(itemset)\n        omd_c = omd.copy()\n        assert omd == omd_c\n        if omd_c:\n            omd_c.pop(itemset[0][0])\n            assert omd != omd_c\n    return"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_update_basic",
+          "source": "def test_update_basic():\n    omd = OMD(_ITEMSETS[1])\n    omd2 = OMD({'a': 10})\n    omd.update(omd2)\n    assert omd['a'] == 10\n    assert omd.getlist('a') == [10]\n\n    omd2_c = omd2.copy()\n    omd2_c.pop('a')\n    assert omd2 != omd2_c"
+        },
+        {
+          "file": "tests/test_dictutils.py",
+          "name": "test_pop",
+          "source": "def test_pop():\n    omd = OMD()\n    omd.add('even', 0)\n    omd.add('odd', 1)\n    omd.add('even', 2)\n\n    assert omd.pop('odd') == 1\n    assert omd.pop('odd', 99) == 99\n    try:\n        omd.pop('odd')\n        assert False\n    except KeyError:\n        pass\n\n    assert len(omd) == 1\n    assert len(omd.items(multi=True)) == 2"
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

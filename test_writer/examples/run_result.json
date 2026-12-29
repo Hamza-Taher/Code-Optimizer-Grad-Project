@@ -1,0 +1,36 @@
+{
+  "target": "pkg/a.py::classify",
+  "kind": "characterization",
+  "attempt": 1,
+  "outcome": "passed",
+  "gate_violations": [],
+  "lint_issues": [],
+  "frozen_test_code": "from pkg.a import classify\n\n\ndef test_classify_zero():\n    assert classify(0) == 'zero'\n\n\ndef test_classify_positive():\n    assert classify(7) == 'pos'\n",
+  "recorded_values": [
+    {
+      "name": "RECORD_1",
+      "call": "classify(0)",
+      "value_repr": "'zero'",
+      "raised": "",
+      "suspicious": false,
+      "reason": ""
+    },
+    {
+      "name": "RECORD_2",
+      "call": "classify(7)",
+      "value_repr": "'pos'",
+      "raised": "",
+      "suspicious": false,
+      "reason": ""
+    }
+  ],
+  "possible_bugs": [],
+  "assertion_count": 2,
+  "error": "",
+  "duration_s": 0.04,
+  "uncovered_before": 0.75,
+  "uncovered_after": 0.0,
+  "branches_hit": 3,
+  "missing_lines_after": [],
+  "missing_branches_after": []
+}

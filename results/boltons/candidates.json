@@ -1,0 +1,15 @@
+{
+  "root": "..\\boltons",
+  "fingerprint": "926e53362004d19f552cc4f3968d6be25fca06ade7c66a74844556b7e2f444ef",
+  "model": "gemini-3.8-flash",
+  "candidates": [],
+  "failures": [
+    {
+      "target": "boltons/listutils.py::BarrelList.__contains__",
+      "kind": "characterization",
+      "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "llm_calls": 0
+    }
+  ],
+  "warnings": []
+}

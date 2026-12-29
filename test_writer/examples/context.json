@@ -1,0 +1,88 @@
+{
+  "root": "/path/to/repo",
+  "fingerprint": "demo123",
+  "framework": {
+    "language": "python",
+    "name": "pytest",
+    "test_dir": "tests",
+    "file_pattern": "test_*.py",
+    "function_prefix": "test_",
+    "uses_fixtures": false,
+    "uses_parametrize": false,
+    "uses_mock": false
+  },
+  "packs": [
+    {
+      "target": "pkg/a.py::classify",
+      "file": "pkg/a.py",
+      "module": "pkg.a",
+      "qualname": "classify",
+      "lineno": 1,
+      "source": "def classify(n):\n    if n < 0:\n        return \"neg\"\n    if n == 0:\n        return \"zero\"\n    return \"pos\"\n",
+      "signature": "def classify(n)",
+      "docstring": "",
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "key_scenarios": [
+        "negative number",
+        "zero",
+        "positive number"
+      ],
+      "dependency_plan": "pure function; no mocks needed",
+      "uncovered": 0.75,
+      "missing_lines": [
+        4,
+        5,
+        6
+      ],
+      "missing_branches": [
+        "line 2 -> 4",
+        "line 4 -> 5",
+        "line 4 -> 6"
+      ],
+      "callee_signatures": [],
+      "tasks": [
+        {
+          "kind": "characterization",
+          "instructions": [
+            "Boundary values (empty, zero, None where allowed, max/min) and every missing branch listed below.",
+            "Uncovered branches to reach: line 2 -> 4, line 4 -> 5, line 4 -> 6"
+          ],
+          "flagged": false
+        },
+        {
+          "kind": "property",
+          "instructions": [
+            "Hypothesis property: never raises on valid input."
+          ],
+          "flagged": false
+        }
+      ],
+      "usage_examples": [
+        {
+          "caller": "pkg/a.py::report",
+          "snippet": "def report(values):\n    return [classify(v) for v in values]"
+        }
+      ],
+      "existing_tests": [
+        {
+          "file": "tests/test_a.py",
+          "name": "test_classify_negative",
+          "source": "def test_classify_negative():\n    assert classify(-1) == \"neg\"\n"
+        }
+      ],
+      "fixtures": [],
+      "style_examples": [
+        {
+          "file": "tests/test_a.py",
+          "name": "test_classify_negative",
+          "source": "def test_classify_negative():\n    assert classify(-1) == \"neg\"\n"
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

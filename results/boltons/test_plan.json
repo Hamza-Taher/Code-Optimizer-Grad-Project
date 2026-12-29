@@ -1,0 +1,398 @@
+{
+  "root": "C:\\Users\\Infotech\\OneDrive - Nile University\\Desktop\\boltons",
+  "fingerprint": "926e53362004d19f552cc4f3968d6be25fca06ade7c66a74844556b7e2f444ef",
+  "items": [
+    {
+      "target": "boltons/listutils.py::BarrelList.__contains__",
+      "file": "boltons/listutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 240,
+      "source": "def __contains__(self, item):\n        for cur in self.lists:\n            if item in cur:\n                return True\n        return False",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 241 -> 242",
+        "line 241 -> 244",
+        "line 242 -> 241",
+        "line 242 -> 243"
+      ],
+      "missing_lines": [
+        241,
+        242,
+        243,
+        244
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.update",
+      "file": "boltons/urlutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "high branching complexity",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 1191,
+      "source": "def update(self, E, **F):\n        \"\"\"Add items from a dictionary or iterable (and/or keyword arguments),\n        overwriting values under an existing key. See\n        :meth:`dict.update` for more details.\n        \"\"\"\n        # E and F are throwback names to the dict() __doc__\n        if E is self:\n            return\n        self_add = self.add\n        if isinstance(E, OrderedMultiDict):\n            for k in E:\n                if k in self:\n                    del self[k]\n            for k, v in E.iteritems(multi=True):\n                self_add(k, v)\n        elif callable(getattr(E, 'keys', None)):\n            for k in E.keys():\n                self[k] = E[k]\n        else:\n            seen = set()\n            seen_add = seen.add\n            for k, v in E:\n                if k not in seen:\n                    if k in self:\n                        del self[k]\n                    seen_add(k)\n                self_add(k, v)\n        for k in F:\n            self[k] = F[k]\n        return",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 1197 -> 1198",
+        "line 1197 -> 1199",
+        "line 1200 -> 1201",
+        "line 1200 -> 1206",
+        "line 1201 -> 1202",
+        "line 1201 -> 1204",
+        "line 1202 -> 1201",
+        "line 1202 -> 1203",
+        "line 1204 -> 1205",
+        "line 1204 -> 1218",
+        "line 1206 -> 1207",
+        "line 1206 -> 1210",
+        "line 1207 -> 1208",
+        "line 1207 -> 1218",
+        "line 1212 -> 1213",
+        "line 1212 -> 1218",
+        "line 1213 -> 1214",
+        "line 1213 -> 1217",
+        "line 1214 -> 1215",
+        "line 1214 -> 1216",
+        "line 1218 -> 1219",
+        "line 1218 -> 1220"
+      ],
+      "missing_lines": [
+        1197,
+        1198,
+        1199,
+        1200,
+        1201,
+        1202,
+        1203,
+        1204,
+        1205,
+        1206,
+        1207,
+        1208,
+        1210,
+        1211,
+        1212,
+        1213,
+        1214,
+        1215,
+        1216,
+        1217,
+        1218,
+        1219,
+        1220
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict.iterkeys",
+      "file": "boltons/dictutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 739,
+      "source": "def iterkeys(self, multi=False):\n        next_link = NEXT if multi else SNEXT\n        root = self.root\n        curr = root[next_link]\n        while curr is not root:\n            yield curr[KEY]\n            curr = curr[next_link]",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 743 -> -739",
+        "line 743 -> 744"
+      ],
+      "missing_lines": [
+        740,
+        741,
+        742,
+        743,
+        744,
+        745
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.__init__",
+      "file": "boltons/urlutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge",
+        "error"
+      ],
+      "mock_strategy": "none",
+      "lineno": 1077,
+      "source": "def __init__(self, *args, **kwargs):\n        if len(args) > 1:\n            raise TypeError('%s expected at most 1 argument, got %s'\n                            % (self.__class__.__name__, len(args)))\n        super().__init__()\n\n        if args:\n            self.update_extend(args[0])\n        if kwargs:\n            self.update(kwargs)",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 1078 -> 1079",
+        "line 1078 -> 1081",
+        "line 1083 -> 1084",
+        "line 1083 -> 1085",
+        "line 1085 -> -1077",
+        "line 1085 -> 1086"
+      ],
+      "missing_lines": [
+        1078,
+        1079,
+        1081,
+        1083,
+        1084,
+        1085,
+        1086
+      ],
+      "callee_signatures": [
+        "def update_extend(self, E, **F)  # boltons/dictutils.py::OrderedMultiDict.update_extend",
+        "def update_extend(self, E, **F)  # boltons/urlutils.py::OrderedMultiDict.update_extend"
+      ],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/fileutils.py::atomic_rename",
+      "file": "boltons/fileutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "calls sensitive APIs (eval/exec/subprocess/network/delete)"
+      ],
+      "test_types": [
+        "unit",
+        "edge",
+        "security"
+      ],
+      "mock_strategy": "none",
+      "lineno": 315,
+      "source": "def atomic_rename(src, dst, overwrite=False):\n        \"Rename *src* to *dst*, replacing *dst* if *overwrite is True\"\n        if overwrite:\n            os.rename(src, dst)\n        else:\n            os.link(src, dst)\n            os.unlink(src)\n        return",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 317 -> 318",
+        "line 317 -> 320"
+      ],
+      "missing_lines": [
+        317,
+        318,
+        320,
+        321,
+        322
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict.iteritems",
+      "file": "boltons/dictutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 731,
+      "source": "def iteritems(self, multi=False):\n        next_link = NEXT if multi else SNEXT\n        root = self.root\n        curr = root[next_link]\n        while curr is not root:\n            yield curr[KEY], curr[VALUE]\n            curr = curr[next_link]",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 735 -> -731",
+        "line 735 -> 736"
+      ],
+      "missing_lines": [
+        732,
+        733,
+        734,
+        735,
+        736,
+        737
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/formatutils.py::BaseFormatField.__repr__",
+      "file": "boltons/formatutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 264,
+      "source": "def __repr__(self):\n        cn = self.__class__.__name__\n        args = [self.fname]\n        if self.conv is not None:\n            args.extend([self.fspec, self.conv])\n        elif self.fspec != '':\n            args.append(self.fspec)\n        args_repr = ', '.join([repr(a) for a in args])\n        return f'{cn}({args_repr})'",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 267 -> 268",
+        "line 267 -> 269",
+        "line 269 -> 270",
+        "line 269 -> 271"
+      ],
+      "missing_lines": [
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272
+      ],
+      "callee_signatures": [
+        "def append(self, item)  # boltons/listutils.py::BarrelList.append",
+        "def extend(self, iterable)  # boltons/listutils.py::BarrelList.extend",
+        "def extend(self, data)  # boltons/tableutils.py::Table.extend"
+      ],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/dictutils.py::FastIterOrderedMultiDict._remove_all",
+      "file": "boltons/dictutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 719,
+      "source": "def _remove_all(self, k):\n        cells = self._map.pop(k)\n        while cells:\n            cell = cells.pop()\n            if cell[PREV][SPREV][SNEXT] is cell:\n                cell[PREV][SPREV][SNEXT] = cell[NEXT]\n            elif cell[SNEXT] is cell[NEXT]:\n                cell[SPREV][SNEXT], cell[SNEXT][SPREV] = cell[SNEXT], cell[SPREV]\n\n            cell[PREV][NEXT], cell[NEXT][PREV] = cell[NEXT], cell[PREV]\n        cell[PREV][SNEXT] = cell[SNEXT]",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 721 -> 722",
+        "line 721 -> 729",
+        "line 723 -> 724",
+        "line 723 -> 725",
+        "line 725 -> 726",
+        "line 725 -> 728"
+      ],
+      "missing_lines": [
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        728,
+        729
+      ],
+      "callee_signatures": [],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/setutils.py::IndexedSet.sort",
+      "file": "boltons/setutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge"
+      ],
+      "mock_strategy": "none",
+      "lineno": 491,
+      "source": "def sort(self, **kwargs):\n        \"sort() -> sort the contents of the set in-place\"\n        sorted_list = sorted(self, **kwargs)\n        if sorted_list == self.item_list:\n            return\n        self.item_list[:] = sorted_list\n        for i, item in enumerate(self.item_list):\n            self.item_index_map[item] = i\n        del self.dead_indices[:]",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 494 -> 495",
+        "line 494 -> 496",
+        "line 497 -> 498",
+        "line 497 -> 499"
+      ],
+      "missing_lines": [
+        493,
+        494,
+        495,
+        496,
+        497,
+        498,
+        499
+      ],
+      "callee_signatures": [
+        "def sorted(self, key=None, reverse=False)  # boltons/dictutils.py::OrderedMultiDict.sorted",
+        "def sorted(self, key=None, reverse=False)  # boltons/urlutils.py::OrderedMultiDict.sorted"
+      ],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    },
+    {
+      "target": "boltons/urlutils.py::OrderedMultiDict.pop",
+      "file": "boltons/urlutils.py",
+      "risk_reasons": [
+        "100% of statements uncovered",
+        "called from many places"
+      ],
+      "test_types": [
+        "unit",
+        "edge",
+        "error"
+      ],
+      "mock_strategy": "none",
+      "lineno": 1290,
+      "source": "def pop(self, k, default=_MISSING):\n        \"\"\"Remove all values under key *k*, returning the most-recently\n        inserted value. Raises :exc:`KeyError` if the key is not\n        present and no *default* is provided.\n        \"\"\"\n        try:\n            return self.popall(k)[-1]\n        except KeyError:\n            if default is _MISSING:\n                raise KeyError(k)\n        return default",
+      "uncovered": 1.0,
+      "missing_branches": [
+        "line 1298 -> 1299",
+        "line 1298 -> 1300"
+      ],
+      "missing_lines": [
+        1295,
+        1296,
+        1298,
+        1299,
+        1300
+      ],
+      "callee_signatures": [
+        "def popall(self, k, default=_MISSING)  # boltons/dictutils.py::OrderedMultiDict.popall",
+        "def popall(self, k, default=_MISSING)  # boltons/urlutils.py::OrderedMultiDict.popall"
+      ],
+      "key_scenarios": [],
+      "dependency_plan": "",
+      "enriched": false
+    }
+  ],
+  "warnings": []
+}
