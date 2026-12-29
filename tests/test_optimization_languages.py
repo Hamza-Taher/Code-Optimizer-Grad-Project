@@ -10,12 +10,13 @@ from helpers import write
 pytest.importorskip("tree_sitter")
 
 from optimization.foreign_project import DotnetProject, JavaProject, NodeProject  # noqa: E402
+from optimization.measurement import compare_behavior  # noqa: E402
 from optimization.patch_apply import is_protected_path  # noqa: E402
 from optimization.stage_config import OptimizationStageConfig  # noqa: E402
 from optimization.stage_runner import _find_project, run_optimization_stage  # noqa: E402
 from optimization.syntax import SourceFile, replace_function  # noqa: E402
 from optimization.transforms.syntax_rules import SYNTAX_RULES, apply_syntax_rules  # noqa: E402
-from optimization.workspace import ProjectError  # noqa: E402
+from optimization.workspace import ProbeResult, ProjectError  # noqa: E402
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
 
@@ -84,6 +85,10 @@ def test_other_language_rules(rel, code, expected):
 @pytest.mark.parametrize("why, rel, code", [
     ("the list grows inside the loop", "a.js", "function f(a, b) { for (const x of a) { if (!b.includes(x)) b.push(x); } }"),
     ("unknown code may change the list", "a.js", "function f(a, b, g) { for (const x of a) { if (b.includes(x)) g(x); } }"),
+    ("it is text, not a list (validator.js)", "a.js",
+     "function f(ds, s) { const d = ds.find(x => s.indexOf(x) !== -1); return s.split(d); }"),
+    ("it was made by a text method (npm)", "a.js",
+     "function f(xs, t) { const s = t.toUpperCase(); for (const x of xs) { if (s.indexOf(x) > -1) return x; } }"),
     ("the callback runs later", "a.js", "function f(b, on) { on('x', (x) => b.includes(x)); }"),
     ("other tasks run in between", "a.js", "function f(a, b) { for (const x of a) { if (b.includes(x)) { (async () => { await x; })(); } } }"),
     ("an old copy is still used", "a.js", "function f(a) { let r = []; const all = []; for (const x of a) { r = [...r, x]; all.push(r); } return all; }"),
@@ -131,6 +136,14 @@ def test_model_rewrite_must_keep_the_header():
     assert replace_function("A.java", code, "A.f", "int f(int n) { return n; } int h() { return 1 }") is None
 
 
+def test_recorded_results_ignore_what_varies():
+    def run(*digests):
+        return ProbeResult(completed=True, all_recorded=True, records=NodeProject._as_records(list(digests)))
+    before = [run("a", "b", "b", "now1"), run("a", "b", "b", "now2")]
+    assert compare_behavior(before, run("0", "a", "b", "b")) == (3, 0)
+    assert compare_behavior(before, run("a", "b", "changed", "now3"))[1] == 1
+
+
 def test_test_files_are_protected():
     for rel in ("src/a.test.ts", "src/__tests__/a.js", "src/test/java/A.java", "x/FooTests.cs", "Shop.Tests/Helper.cs", "a.spec.js"):
         assert is_protected_path(rel), rel
@@ -157,11 +170,14 @@ def test_project_detection(tmp_path):
     ("vitest run", "vitest", []),
     ("node --import tsx --test test/", "node", ["--import", "tsx", "--test", "test/"]),
     ("ava", "script", []),
+    ("npm run test:ci", "mocha", ["--require", "@babel/register", "--recursive"]),
+    ("run-s lint test:ci", "mocha", ["--require", "@babel/register", "--recursive"]),
 ])
 def test_test_script_is_understood(tmp_path, script, runner, args):
     write(tmp_path / "p", "package.json", "{}")
     with NodeProject(tmp_path / "p") as project:
-        project.scripts = {"test": script}
+        project.scripts = {"test": script, "lint": "eslint .", "test:ci":
+                           "nyc mocha --require @babel/register --reporter dot --recursive"}
         assert project._find_runner() == (runner, args)
 
 
@@ -221,3 +237,31 @@ def test_optimizes_a_javascript_project(tmp_path):
     patch = (tmp_path / "out/optimized.patch").read_text(encoding="utf-8")
     assert "bLookup" in patch and "// keep me" in patch
     assert (root / "lib.js").read_text(encoding="utf-8") == source
+
+
+@needs_node
+def test_a_project_that_tests_its_built_files(tmp_path):
+    """As validator.js does: the source must be optimized, not the ignored build output."""
+    root = tmp_path / "repo"
+    write(root, "package.json", '{"name": "x", "scripts": {"test": "npm run t", "t": "node --test", "build": "node build.cjs"}}')
+    write(root, "build.cjs", "const fs = require('fs'); fs.mkdirSync('lib', { recursive: true });\n"
+                             "fs.copyFileSync('src/a.js', 'lib/a.js');\n")
+    write(root, "src/a.js", "exports.common = (a, b) => a.filter((x) => b.includes(x));\n")
+    write(root, "test/a.test.js",
+          "const { common } = require('../lib/a');\nconst r = Array.from({ length: 6000 }, (_, i) => 'k' + i);\n"
+          "require('node:test')('common', () => { if (common(r, r.slice(3000)).length !== 3000) throw Error(); });\n")
+    config = OptimizationStageConfig(benchmark_iterations=3, screening_iterations=2)
+    code, report = run_optimization_stage(repo_path=root, output_dir=tmp_path / "out", config=config)
+    assert code == 0, report.preflight.blocked_reasons
+    patch = (tmp_path / "out/optimized.patch").read_text(encoding="utf-8")
+    assert "a/src/a.js" in patch and "lib/a.js" not in patch
+
+
+@needs_node
+def test_nothing_measured_is_an_error(tmp_path):
+    root = tmp_path / "repo"
+    write(root, "package.json", '{"name": "x", "scripts": {"test": "node --test"}}')
+    write(root, "lib.js", "exports.f = () => 1;\n")
+    write(root, "test/a.test.js", "require('node:test')('nothing', () => {});\n")
+    code, report = run_optimization_stage(repo_path=root, output_dir=tmp_path / "out")
+    assert code == 1 and "never ran a function" in report.preflight.blocked_reasons[0]

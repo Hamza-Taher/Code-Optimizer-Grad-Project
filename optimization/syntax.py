@@ -207,7 +207,11 @@ class SourceFile:
 
     @property
     def _js_probe(self) -> str:
-        return "globalThis.process.__opt" if self.language == "js" else "(globalThis as any).process.__opt"
+        # Tests may run the code in a bare context that has no `process`; it must still work there.
+        if self.language == "js":
+            return "(globalThis.process&&globalThis.process.__opt||{e:()=>0,x:()=>0,r:(i,v)=>v})"
+        return ("((globalThis as any).process&&(globalThis as any).process.__opt"
+                "||{e:()=>0,x:()=>0,r:(i:any,v:any)=>v})")
 
     def _recorder(self, number: int, name: str) -> str:
         if self.language == "java":

@@ -5,6 +5,7 @@ tests still run as normal processes on this machine.
 """
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import shutil
@@ -34,9 +35,14 @@ class ProbeResult:
     samples: dict[str, list[float]] = field(default_factory=dict)
     functions: dict[str, dict[str, Any]] = field(default_factory=dict)
     records: dict[str, list[str]] = field(default_factory=dict)
+    all_recorded: bool = False  # a record that is missing means that the behavior changed
     collect_errors: list[list[str]] = field(default_factory=list)
     completed: bool = False
     timed_out: bool = False
+    stuck: bool = False  # a test could not be interrupted, so the run ended there
+    too_slow: list[str] = field(default_factory=list)  # tests stopped at the time limit
+    not_run: list[str] = field(default_factory=list)  # tests left when the time was over
+    parallel: bool = False  # several processes shared the computer, so durations are too long
     output: str = ""
     seconds: float = 0.0
     total: float = 0.0  # seconds inside all measured functions, when known
@@ -75,7 +81,7 @@ class Workspace:
         self.timeout = timeout
         self.warnings: list[str] = []
         self._log = log
-        self._runs = 0
+        self._ids = itertools.count()
         self._temp = Path(tempfile.mkdtemp(prefix="opt-")).resolve()
         self.root = self._temp / (self.repo.name or "project")
         try:
@@ -114,13 +120,16 @@ class Workspace:
 
     # ---- processes ---------------------------------------------------------------
 
+    def run_suite(self, mode: str, *, expected: set[str] | None = None, timeout: float | None = None) -> ProbeResult:
+        """Run all tests. `expected` tests that fail may be tried again one process at a time."""
+        return self.probe(mode, timeout=timeout)
+
     def _env(self, *, tests: bool) -> dict[str, str]:
         return {k: v for k, v in os.environ.items() if not _SECRET_ENV.search(k)}
 
     def _run(self, argv: list[str], *, tests: bool = False, timeout: float | None = None,
              extra_env: dict[str, str] | None = None, cwd: Path | None = None) -> tuple[int, str, bool]:
-        log_path = self._temp / f"out-{self._runs}.log"
-        self._runs += 1
+        log_path = self._temp / f"out-{next(self._ids)}.log"
         timed_out = False
         env = self._env(tests=tests) | (extra_env or {})
         with log_path.open("wb") as fh:

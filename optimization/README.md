@@ -10,6 +10,8 @@ python -m optimization path/to/repo
 ```
 
 The project must have tests, and its tools must be installed. Python 3.11+ is always needed.
+For Python projects, the test packages that the project lists (extras, dependency groups,
+requirements files) are installed too.
 
 | Project | Found by | Tools | Tests |
 |---|---|---|---|
@@ -24,9 +26,11 @@ to write the changes to the repository as well.
 ## What happens
 
 1. The repository is copied to a temporary folder and its dependencies are installed.
-2. The tests run twice. Tests that do not pass both times are ignored from here on.
-3. The tests are profiled to find the hot functions.
-4. For each hot function, several versions are generated.
+2. The tests run twice. Tests that do not pass both times are ignored from here on. In Python
+   projects, tests that take over two minutes are stopped and ignored too.
+3. The tests are profiled to find the hot functions: those that take at least 20 ms, or 2% of the time.
+4. For each hot function, several versions are generated. Functions that are under 1% of every
+   test are left out, because no change to them could be measured.
 5. A version is accepted only if
    - the tests that use the function pass, and the function returned the same results for the
      same recorded inputs,
@@ -35,8 +39,8 @@ to write the changes to the repository as well.
    - the whole test suite passes.
 6. The combined result is tested again. If something fails, the newest change is undone.
 
-Python functions are timed through the tests that use them most, and no single test over
-0.5 ms may get more than 10% slower. For other languages, timers are written into a copy of
+Python functions are timed through the tests that spend the largest part of their time in
+them, and no single test over 0.5 ms may get more than 10% slower. For other languages, timers are written into a copy of
 the source and the whole test suite runs each time. This works with any test framework, but
 functions that take under 1 ms in the whole run, and async functions, are not measured.
 
@@ -53,12 +57,39 @@ functions that take under 1 ms in the whole run, and async functions, are not me
 | `for i in range(len(items))` | loop over the items | Python |
 | a loop that only appends | list comprehension | Python |
 | a pure function that calls itself repeatedly | `functools.lru_cache` | Python |
+| a small function whose result depends only on its simple arguments | `functools.lru_cache` | Python |
+| a constant table built again on every call | build it once, outside the function | Python |
+| `sum(lists, [])` | `itertools.chain.from_iterable` | Python |
+| `pow(a, b) % n`, `a ** b % n` with whole numbers | `pow(a, b, n)` | Python |
+| `re.match("...", text)` on every call | prepare the pattern once with `re.compile` | Python |
+| `out = out + [x]` in a loop | `out.append(x)` | Python |
+| `sorted(items)[0]` | `min(items)` | Python |
+| `x in list(d.keys())` | `x in d` | Python |
+| `any([...])`, `all([...])` | stop at the first answer | Python |
+| `return any(test(x) for x in items)` | a plain loop | Python |
+| `sum(...)`, `"".join(...)`, `tuple(...)` over a generator | the same over a list | Python |
 
 Well-tuned projects may contain none of these; the run then ends with no change, and the
 summary lists the slow functions it could not improve. Other ideas can come from a language
 model: pass `ModelRouter(callback)` to `run_optimization_stage`. The callback receives
 `("optimize_function", {"language", "function", "code", "hypothesis", "max_versions"})` and returns
 `{"versions": [new function source, ...]}`. No model is connected by default.
+
+## Large projects
+
+These need no settings, and apply to Python projects:
+
+- **Slow test suites** (over a minute) run in up to 3 processes, split by test file. Files that
+  fail this way run alone. Speed is still measured with nothing else running.
+- **Endless tests** no longer stop the run: they are interrupted and listed in the warnings.
+- **Suites longer than `--timeout`** are used up to that point. The summary says how many tests
+  were left out; raise `--timeout` to use them all.
+- **Trying changes** ends after `--max-minutes`. Changes that can give a large gain go first, then the
+  biggest functions.
+
+For every project, the summary also shows where the time goes (in Python without counting the
+functions that only call slow ones), why each tried change was rejected, and slow patterns in code that the
+tests do not measure. Those last ones are hints: nothing was changed or checked there.
 
 ## Options
 
@@ -72,6 +103,7 @@ model: pass `ModelRouter(callback)` to `run_optimization_stage`. The callback re
 | `--python EXE` | Python: use an environment that already has the dependencies and pytest |
 | `--test-args "ARGS"` | extra arguments for the test command, e.g. `"-m 'not slow'"` |
 | `--timeout SECONDS` | limit for one test run (default 900) |
+| `--max-minutes MINUTES` | time for trying changes (default 60) |
 | `--skip-human-approval` | also change security-related functions |
 | `--artifacts-dir DIR` | use `profile.json` and `testing_report.json` of earlier stages if present |
 

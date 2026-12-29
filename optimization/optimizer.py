@@ -105,5 +105,6 @@ def generate_candidates(
             tag = strategies[0] if len(strategies) == 1 else "algo_replace"
             found.append(_candidate(rel, source, result.source, tag, "; ".join(result.notes), result.assumptions))
 
-    unique = {c.diff_hash: c for c in reversed(found) if c.static_gates.passed}
-    return list(reversed(unique.values()))[: config.default_n_candidates]
+    # Equal versions keep the first one's place and the last one's tag, which names the single rule.
+    unique = {c.diff_hash: c for c in found if c.static_gates.passed}
+    return list(unique.values())[: config.default_n_candidates]

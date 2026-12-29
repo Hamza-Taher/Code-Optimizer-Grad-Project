@@ -10,8 +10,10 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import time
 import xml.etree.ElementTree as ET
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
@@ -95,7 +97,7 @@ class ForeignProject(Workspace):
 
     def _measure(self, root: Path, timeout: float | None) -> tuple[ProbeResult, float, dict[int, tuple[int, float]], dict[int, list[str]]]:
         """Run the tests; also return total seconds, {function id: (calls, seconds)} and digests."""
-        out = self._temp / f"measure-{self._runs}"
+        out = self._temp / f"measure-{next(self._ids)}"
         out.mkdir()
         start = time.perf_counter()
         result = self._test(root, {"OPT_PROBE_OUT": out.as_posix()}, timeout)
@@ -126,7 +128,10 @@ class ForeignProject(Workspace):
         ids: list[tuple[str, int, str]] = []
         files: dict[str, SourceFile] = {}
         per_file: dict[str, dict[str, int]] = {}
+        own = self._own_files()
         for rel, file in source_files(self.root, self.ecosystem):
+            if own is not None and rel not in own or not (self.repo / rel).is_file():
+                continue  # made by the build, so a change would be lost
             for q, f in file.functions.items():
                 if f.measurable:
                     files[rel] = file
@@ -138,6 +143,8 @@ class ForeignProject(Workspace):
             sources = {rel: files[rel].instrument(per_file[rel]) for rel in files}
             with self._instrumented(self.root, sources, len(ids)):
                 result, total, times, _ = self._measure(self.root, timeout)
+            if result.completed and not times and self._use_build():
+                continue
             if result.completed:
                 break
             # A few files may not accept timers (unusual syntax); leave those out and retry.
@@ -147,12 +154,29 @@ class ForeignProject(Workspace):
                 break
             for rel in bad:
                 del files[rel]
+        if result.completed and not times:
+            raise ProjectError("the tests pass, but they never ran a function of the source files, so nothing "
+                               "can be measured (they may test a built copy, or start other programs)")
         result.total = total
         for number, (calls, seconds) in times.items():
             rel, line, q = ids[number]
             if seconds >= _MIN_SECONDS:
                 result.functions[f"{rel}:{line}:{q}"] = {"calls": calls, "cum": seconds, "tests": {}}
         return result
+
+    def _use_build(self) -> bool:
+        """Build before every test run from now on; False if that is not possible or already done."""
+        return False
+
+    def _own_files(self) -> set[str] | None:
+        """Files that git does not ignore, or None if this is not a git repository."""
+        try:
+            done = subprocess.run(["git", "-C", str(self.repo), "ls-files", "-z", "-co", "--exclude-standard"],
+                                  capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        files = set(done.stdout.decode("utf-8", "replace").split("\0")) - {""}
+        return files or None  # none if the whole folder is ignored by a repository around it
 
     def _record(self, rel: str, qualname: str, timeout: float | None) -> ProbeResult:
         file = SourceFile(rel, self.read(rel))
@@ -162,12 +186,13 @@ class ForeignProject(Workspace):
             # The results of this function cannot be recorded; its tests still decide.
             return self._measure(self.root, timeout)[0]
         result.records = self._as_records(digests.get(0, []))
+        result.all_recorded = True
         return result
 
     @staticmethod
     def _as_records(digests: list[str]) -> dict[str, list[str]]:
-        # Tests may run in another order, so results are compared as a sorted list.
-        return {**{str(i): [d] for i, d in enumerate(sorted(digests))}, "count": [str(len(digests))]}
+        # Tests may run in another order, so what counts is how often each result was seen.
+        return {**{d: [str(n)] for d, n in Counter(digests).items()}, "count": [str(len(digests))]}
 
     def record_originals(self, functions: list[tuple[str, str]], timeout: float | None) -> None:
         """Record many functions in the same two runs, instead of two runs for each."""
@@ -232,6 +257,7 @@ class NodeProject(ForeignProject):
     ecosystem = "node"
     compiled = False
     _RUNNERS = ("jest", "vitest", "mocha")
+    _build_first = False
 
     def _env(self, *, tests: bool) -> dict[str, str]:
         env = {k: v for k, v in super()._env(tests=tests).items() if not k.lower().startswith("npm_")}
@@ -277,22 +303,54 @@ class NodeProject(ForeignProject):
 
     def _find_runner(self) -> tuple[str, list[str]]:
         """The test framework and its arguments, taken from the project's test script."""
-        script = self.scripts.get("test", "")
-        for part in re.split(r"&&|\|\||;", script):
+        found = self._runner_in("test", set())
+        if found:
+            return found
+        if self.scripts.get("test") and "no test specified" not in self.scripts["test"]:
+            return "script", []
+        raise ProjectError("package.json has no test script, so an optimization cannot be checked")
+
+    def _runner_in(self, name: str, seen: set[str]) -> tuple[str, list[str]] | None:
+        """Look in one script, and in the scripts that it runs."""
+        if name in seen:
+            return None
+        seen.add(name)
+        for part in re.split(r"&&|\|\||;", self.scripts.get(name, "")):
             try:
                 words = shlex.split(part)
             except ValueError:
                 continue
             for i, word in enumerate(words):
                 name = Path(word).name
+                if name in {"npm", "yarn", "pnpm", "run-s", "npm-run-all"}:
+                    for other in words[i + 1:]:
+                        if other in self.scripts and (found := self._runner_in(other, seen)):
+                            return found
                 if name in self._RUNNERS and (i == 0 or words[i - 1] != "--require"):
-                    drop = r"--(coverage|watch|watchAll|reporters?|ci|json|outputFile|runInBand|run)\b"
-                    return name, [w for w in words[i + 1:] if not re.match(drop, w) and w not in {"run", "watch", "-i"}]
+                    return name, self._without_reporting(words[i + 1:])
                 if name in {"node", "tsx"} and "--test" in words[i + 1:]:
                     return "node", [w for w in words[i + 1:] if not w.startswith("--test-reporter")]
-        if script and "no test specified" not in script:
-            return "script", []
-        raise ProjectError("package.json has no test script, so an optimization cannot be checked")
+        return None
+
+    @staticmethod
+    def _without_reporting(words: list[str]) -> list[str]:
+        """Drop the arguments that choose reports, watch mode or coverage."""
+        out: list[str] = []
+        skip = False
+        for w in words:
+            if skip or w in {"--reporter", "--reporters", "-R", "--outputFile"}:
+                skip = not skip  # the next word is its value
+            elif not re.match(r"--(coverage|watch|watchAll|reporters?|ci|json|outputFile|runInBand|run)\b", w) and \
+                    w not in {"run", "watch", "-i"}:
+                out.append(w)
+        return out
+
+    def _use_build(self) -> bool:
+        if self._build_first or "build" not in self.scripts:
+            return False
+        self._log("  the tests use built files, so the project is built before every run")
+        self._build_first = True
+        return True
 
     def _bin(self, name: str) -> str:
         for folder in (self.cwd, *self.cwd.parents):
@@ -303,7 +361,7 @@ class NodeProject(ForeignProject):
         raise ProjectError(f"{name} is not installed")
 
     def _test(self, root: Path, env: dict[str, str], timeout: float | None) -> ProbeResult:
-        report = self._temp / f"report-{self._runs}.json"
+        report = self._temp / f"report-{next(self._ids)}.json"
         env = {**env, "OPT_REPORT": str(report),
                "NODE_OPTIONS": f'--require "{(self._probe_dir / "probe.cjs").as_posix()}"'}
         node, args = shutil.which("node"), [*self.runner_args, *self.test_args]
@@ -319,6 +377,10 @@ class NodeProject(ForeignProject):
             argv = [node, f"--test-reporter={reporter}", "--test-reporter-destination=stdout", *args]
         else:
             argv = [shutil.which("npm"), "test", *(["--", *self.test_args] if self.test_args else [])]
+        if self._build_first:
+            code, output, timed_out = self._run([shutil.which("npm"), "run", "build"], tests=True, timeout=timeout)
+            if code:
+                return ProbeResult(output=output[-6000:], timed_out=timed_out)
         code, output, timed_out = self._run(argv, tests=True, timeout=timeout, extra_env=env)
         result = ProbeResult(output=output[-6000:], timed_out=timed_out)
         if self.runner == "script" and not timed_out:
@@ -449,7 +511,7 @@ class DotnetProject(ForeignProject):
         self._log("Building the project (the first build downloads its packages)")
 
     def _test(self, root: Path, env: dict[str, str], timeout: float | None) -> ProbeResult:
-        reports = self._temp / f"trx-{self._runs}"
+        reports = self._temp / f"trx-{next(self._ids)}"
         result = ProbeResult(completed=True)
         rows: list = []
         for target in self.targets:

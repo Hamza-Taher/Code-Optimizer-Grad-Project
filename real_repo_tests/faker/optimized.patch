@@ -1,0 +1,95 @@
+--- a/faker/providers/automotive/__init__.py
++++ b/faker/providers/automotive/__init__.py
+@@ -37,6 +37,9 @@
+     return res
+ 
+ 
++_LICENSE_PLATE_RE = re.compile(r"\?")
++
++
+ class Provider(BaseProvider):
+     """Implement default automotive provider for Faker."""
+ 
+@@ -44,11 +47,7 @@
+ 
+     def license_plate(self) -> str:
+         """Generate a license plate."""
+-        temp = re.sub(
+-            r"\?",
+-            lambda x: self.random_element(ascii_uppercase),
+-            self.random_element(self.license_formats),
+-        )
++        temp = _LICENSE_PLATE_RE.sub(lambda x: self.random_element(ascii_uppercase), self.random_element(self.license_formats))
+         return self.numerify(temp)
+ 
+     def vin(self) -> str:
+--- a/faker/providers/automotive/nl_NL/__init__.py
++++ b/faker/providers/automotive/nl_NL/__init__.py
+@@ -2,6 +2,12 @@
+ import string
+ 
+ from .. import Provider as AutomotiveProvider
++
++
++_LICENSE_PLATE_CAR_RE = re.compile(r"\%")
++
++
++_LICENSE_PLATE_CAR_RE2 = re.compile(r"\@")
+ 
+ 
+ class Provider(AutomotiveProvider):
+@@ -56,14 +62,10 @@
+     def license_plate_car(self) -> str:
+         """Generate a license plate for cars."""
+         # Replace % with license_plate_prefix_letters
+-        temp = re.sub(
+-            r"\%",
+-            self.random_element(self.license_plate_prefix_letters),
+-            self.random_element(self.license_formats),
+-        )
++        temp = _LICENSE_PLATE_CAR_RE.sub(self.random_element(self.license_plate_prefix_letters), self.random_element(self.license_formats))
+ 
+         # Replace @ with license_plate_prefix_letters_format_8
+-        temp = re.sub(r"\@", self.random_element(self.license_plate_prefix_letters_format_8), temp)
++        temp = _LICENSE_PLATE_CAR_RE2.sub(self.random_element(self.license_plate_prefix_letters_format_8), temp)
+ 
+         return self.bothify(temp, letters=string.ascii_uppercase)
+ 
+--- a/faker/providers/barcode/en_US/__init__.py
++++ b/faker/providers/barcode/en_US/__init__.py
+@@ -5,6 +5,9 @@
+ 
+ from .. import PrefixType
+ from .. import Provider as BarcodeProvider
++
++
++_WEIGHTS = [3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3]
+ 
+ 
+ class Provider(BarcodeProvider):
+@@ -140,11 +143,11 @@
+             code = base_[:5] + [0] * 4 + base_[-1:]
+ 
+         code.insert(0, number_system_digit)
+-        weights = [3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3]
+-        weighted_sum = sum(x * y for x, y in zip(code, weights))
++        weights = _WEIGHTS
++        weighted_sum = sum([x * y for x, y in zip(code, weights)])
+         check_digit = (10 - weighted_sum % 10) % 10
+         code.append(check_digit)
+-        return "".join(str(x) for x in code)
++        return "".join([str(x) for x in code])
+ 
+     def upc_a(
+         self,
+--- a/faker/providers/ssn/pt_BR/__init__.py
++++ b/faker/providers/ssn/pt_BR/__init__.py
+@@ -64,7 +64,7 @@
+         # entirely and forced the eight digits to be distinct, neither of which
+         # is a property of a real RG number.
+         digits = self.generator.random.choices(range(10), k=8)
+-        checksum = sum(i * digits[i - 2] for i in range(2, 10))
++        checksum = sum([i * digits[i - 2] for i in range(2, 10)])
+         last_digit = 11 - (checksum % 11)
+ 
+         if last_digit == 10:

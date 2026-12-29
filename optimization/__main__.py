@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from optimization.preflight import EXIT_NOT_READY
+from optimization.stage_config import OptimizationStageConfig
 from optimization.stage_runner import run_optimization_stage
 
 EXIT_OK = 0
@@ -34,6 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--test-args", "--pytest-args", metavar="ARGS",
                    help="extra arguments for the test command, e.g. --test-args=\"-m 'not slow'\"")
     p.add_argument("--timeout", type=int, default=900, help="limit in seconds for one test run (default: 900)")
+    p.add_argument("--max-minutes", type=float, default=60, help="time for trying changes (default: 60)")
     p.add_argument("--strict", action="store_true", help="without a repository: require profiler bundles")
     p.add_argument("--skip-human-approval", action="store_true", help="also change security-related functions")
     return p
@@ -60,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         language=args.language,
         test_args=shlex.split(args.test_args) if args.test_args else None,
         timeout=args.timeout,
+        config=OptimizationStageConfig(max_minutes=args.max_minutes),
         apply=args.apply,
         log=lambda msg: print(msg, flush=True),
     )

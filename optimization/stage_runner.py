@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import time
 from dataclasses import replace
 from importlib.util import find_spec
 from pathlib import Path
@@ -23,6 +24,7 @@ from optimization.hotspot_analyst import run_hotspot_analyst
 from optimization.hotspot_scoring import draft_plan_items
 from optimization.measurement import (
     Baseline,
+    best_share,
     check_tests,
     measure_baseline,
     profile_project,
@@ -46,6 +48,7 @@ from optimization.python_project import PythonProject
 from optimization.recipes import load_stage_recipes
 from optimization.stage_config import OptimizationStageConfig as Config
 from optimization.syntax import analyze_sources
+from optimization.transforms.python_transforms import SMALL_GAINS
 from optimization.workspace import SKIP_DIRS, ProjectError, Workspace
 
 Log = Callable[[str], None]
@@ -186,7 +189,7 @@ def _optimize(
 ) -> tuple[int, OptimizationReport]:
     project.prepare()
     log("Running the tests on the original code")
-    baseline = measure_baseline(project)
+    baseline = measure_baseline(project, config)
     warnings = list(project.warnings)
     skipped = sum(o == "skipped" for o in baseline.not_passed.values())
     if skipped:
@@ -198,9 +201,11 @@ def _optimize(
         names = ", ".join(e[0] or "conftest" for e in baseline.collect_errors[:5])
         warnings.append(f"{len(baseline.collect_errors)} test file(s) could not be loaded: {names}")
     log(f"  {len(baseline.passed)} passing tests, {baseline.suite_seconds:.1f} s per run")
+    if getattr(project, "workers", 1) > 1:
+        log(f"  the suite is slow, so it now runs in {project.workers} processes")
 
-    if isinstance(project, ForeignProject):
-        config = replace(config, min_profiler_runs=1)  # every run is a whole build here
+    if isinstance(project, ForeignProject) or baseline.suite_seconds > config.slow_suite_s:
+        config = replace(config, min_profiler_runs=1)
     log("Profiling the project")
     if isinstance(project, PythonProject):
         graph, lines = analyze_repo(project.root)
@@ -222,9 +227,13 @@ def _optimize(
     llm = router.complete_json if router and router.available else None
     # Look at every hot function, then spend the budget on those with something to try.
     # Uneven profiles do not rule a function out: the benchmark decides whether a change helps.
-    lenient = replace(config, max_profiler_cv=float("inf"))
-    hot = draft_plan_items(baseline.bundles, graph, baseline.report, lenient, limit=500)
-    chosen: list[HotspotPlanItem] = []
+    enough = config.min_seconds / max(baseline.profiled_seconds, 1e-9)
+    lenient = replace(
+        config, max_profiler_cv=float("inf"), min_inclusive_pct=min(config.min_inclusive_pct, 100 * enough),
+        min_baseline_timing_share=min(config.min_baseline_timing_share, enough))
+    hot = draft_plan_items(baseline.bundles, graph, baseline.report, lenient, limit=3000)
+    chosen: list[tuple[bool, float, HotspotPlanItem]] = []
+    too_small = 0
     nothing_to_try: list[str] = []
     for item in hot:
         if not tests_for(baseline, item.symbol_id, config):
@@ -234,19 +243,33 @@ def _optimize(
         if not rules and llm is None:
             nothing_to_try.append(item.symbol_id)
             continue
-        chosen.append(item.model_copy(update={
+        # A cache also saves the time of the functions it calls; other rules change only its own work.
+        with_callees = llm is not None or any(c.strategy_tag == "cache" for c in rules)
+        small = all(note in SMALL_GAINS for c in rules for note in c.rationale.split("; ")) and bool(rules)
+        needed = config.min_small_gain_share if small else config.min_test_share
+        if best_share(baseline, item.symbol_id, with_callees=with_callees) < needed:
+            too_small += 1
+            continue
+        usage = baseline.usage.get(item.symbol_id, {})
+        chosen.append((not small, usage.get("cum" if with_callees else "own", 0.0), item.model_copy(update={
             "proposed_approaches": list(dict.fromkeys(c.strategy_tag for c in rules)),
             "hypothesis": rules[0].rationale if rules else "",
-        }))
-    chosen = chosen[: min(config.top_k, int(config.global_budget))]
-    plan = run_hotspot_analyst(chosen, baseline.report, graph, config, llm_callback=llm)
+        })))
+    # Rules that save only a fixed part of the time go last, so they cannot use up the time for the others.
+    chosen.sort(key=lambda c: c[:2], reverse=True)
+    items = [item for _, _, item in chosen[: min(config.top_k, int(config.global_budget))]]
+    plan = run_hotspot_analyst(items, baseline.report, graph, config, llm_callback=llm)
     _write_json(output_dir / "hotspot_plan.json", plan)
-    log(f"  {len(hot)} hot functions, {len(plan.items)} with something to try")
+    log(f"  {len(hot)} functions take enough time, {len(plan.items)} with something to try"
+        + (f" ({too_small} more are too small a part of every test)" if too_small else ""))
 
     stats: dict[str, Any] = {
         "hotspots_processed": 0, "accepted": 0, "needs_approval": [], "warnings": warnings,
         "language": getattr(project, "ecosystem", "python"),
         "tests_passing": len(baseline.passed), "hot_without_candidates": nothing_to_try[:50],
+        "too_small": too_small, "rejected": [], "not_tried": [],
+        "where_time_goes": _where_time_goes(baseline, set(nothing_to_try), {i.symbol_id for i in plan.items}),
+        "unmeasured_patterns": _unmeasured_patterns(project, graph, {i.symbol_id for i in hot}, config),
     }
     verdicts: list[CriticVerdict] = []
     accepted: list[dict[str, Any]] = []
@@ -256,7 +279,11 @@ def _optimize(
         if isinstance(project, ForeignProject) and plan.items:
             log("Recording what the original functions return")
             project.record_originals([split_symbol_id(i.symbol_id) for i in plan.items], baseline.timeout)
+        deadline = time.monotonic() + config.max_minutes * 60
         for item in plan.items:
+            if time.monotonic() > deadline:
+                stats["not_tried"].append(item.symbol_id)
+                continue
             if item.requires_human_approval and not skip_human_approval:
                 stats["needs_approval"].append(item.symbol_id)
                 continue
@@ -268,7 +295,12 @@ def _optimize(
                 accepted.append(change)
                 log(f"  accepted: {verdict.speedup_median:.2f}x faster ({change['rationale']})")
             else:
-                log("  kept the original: " + _why_rejected(verdict))
+                why = _why_rejected(verdict)
+                stats["rejected"].append({"function": item.symbol_id, "tried": item.hypothesis, "why": why})
+                log("  kept the original: " + why)
+        if stats["not_tried"]:
+            warnings.append(f"{len(stats['not_tried'])} function(s) were not tried, because the {config.max_minutes:.0f} "
+                            "minutes for trying changes were over. Raise --max-minutes to try them")
         if accepted:
             log("Checking the final result with the whole test suite")
             _final_check(project, baseline, accepted, verdicts, stats)
@@ -290,6 +322,40 @@ def _optimize(
     (output_dir / "optimization_llm_view.json").write_text(json.dumps(to_llm_view(report), indent=2), encoding="utf-8")
     (output_dir / "optimization_summary.md").write_text(to_markdown(report, patch), encoding="utf-8")
     return 0, report
+
+
+def _where_time_goes(baseline: Baseline, no_rule: set[str], planned: set[str]) -> list[dict[str, Any]]:
+    """The functions that do the most work themselves, not those that only call slow ones."""
+    total = max(baseline.profiled_seconds, 1e-9)
+    top = sorted(baseline.usage, key=lambda sid: baseline.usage[sid]["own"], reverse=True)[:15]
+    return [{
+        "function": sid, "share": round(100 * baseline.usage[sid]["own"] / total, 1),
+        "calls": int(baseline.usage[sid]["calls"]),
+        "state": "tried" if sid in planned else "no known slow pattern" if sid in no_rule else "not tried",
+    } for sid in top if baseline.usage[sid]["own"] / total >= 0.005]
+
+
+def _unmeasured_patterns(project: Workspace, graph: Any, hot: set[str], config: Config) -> list[dict[str, str]]:
+    """Slow patterns in functions that the tests hardly use. Only a hint: nothing can be proven there."""
+    found = []
+    sources: dict[str, str] = {}
+    for sid, symbol in graph.symbols.items():
+        if sid in hot or symbol.excluded:
+            continue
+        rel, _ = split_symbol_id(sid)
+        try:
+            if rel not in sources:
+                sources[rel] = project.read(rel)
+            rules = generate_candidates(HotspotPlanItem(id="scan", symbol_id=sid), sources[rel], config)
+        except (OSError, SyntaxError, ValueError, KeyError):
+            continue
+        # Other rules save a fixed part of the time, however much data there is.
+        big = next((c for c in rules if c.strategy_tag == "data_structure" or "on every pass" in c.rationale
+                    or "in one pass" in c.rationale or "huge power" in c.rationale), None)
+        # `if type(x) in ...` in the patch means that x may be a set already. A benchmark finds that out, a hint cannot.
+        if big and " if type(" not in big.diff:
+            found.append({"function": sid, "pattern": big.rationale})
+    return found
 
 
 def _process(
@@ -333,9 +399,11 @@ def _final_check(
 ) -> None:
     """Re-run every test on the combined result; undo the newest change until all pass."""
     while accepted:
-        runs = [project.probe("run", timeout=baseline.timeout) for _ in range(2)]
+        runs = [project.run_suite("run", expected=baseline.passed, timeout=baseline.timeout) for _ in range(2)]
         problem = next((p for r in runs if (p := check_tests(r, baseline.passed))), "")
         if not problem:
+            if any(r.parallel for r in runs):  # these times cannot be compared
+                return
             after = {t: min(r.durations[t] for r in runs) for t in baseline.passed}
             stats["all_tests_s"] = {
                 "before": round(sum(baseline.durations.values()), 4), "after": round(sum(after.values()), 4)}

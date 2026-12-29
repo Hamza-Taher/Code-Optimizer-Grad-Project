@@ -1,0 +1,21 @@
+--- a/dynamic_programming/matrix_chain_multiplication.py
++++ b/dynamic_programming/matrix_chain_multiplication.py
+@@ -120,7 +120,7 @@
+     @cache
+     def a(i: int, j: int) -> int:
+         return min(
+-            (a(i, k) + dims[i] * dims[k] * dims[j] + a(k, j) for k in range(i + 1, j)),
++            [a(i, k) + dims[i] * dims[k] * dims[j] + a(k, j) for k in range(i + 1, j)],
+             default=0,
+         )
+ 
+--- a/strings/edit_distance.py
++++ b/strings/edit_distance.py
+@@ -1,3 +1,7 @@
++import functools
++
++
++@functools.lru_cache(maxsize=65536, typed=True)
+ def edit_distance(source: str, target: str) -> int:
+     """
+     Edit distance algorithm is a string metric, i.e., it is a way of quantifying how

@@ -95,7 +95,7 @@ def run_performance_critic(
             project.write(rel, cand.file_patches[rel])
             # Other languages already ran the whole suite in every step above.
             problem = "" if baseline.whole_suite else check_tests(
-                project.probe("run", timeout=baseline.timeout), baseline.passed)
+                project.run_suite("run", expected=baseline.passed, timeout=baseline.timeout), baseline.passed)
             cand.tests_passed = not problem
             if not problem:
                 # The rest are slower; drop them so the verdict cannot pick an untested one.

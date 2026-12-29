@@ -1,0 +1,42 @@
+--- a/algorithms/dynamic_programming/fib.py
++++ b/algorithms/dynamic_programming/fib.py
+@@ -19,8 +19,10 @@
+ """
+ 
+ from __future__ import annotations
++import functools
+ 
+ 
++@functools.lru_cache(maxsize=65536, typed=True)
+ def fib_recursive(n: int) -> int:
+     """Compute the n-th Fibonacci number recursively.
+ 
+--- a/algorithms/math/diffie_hellman_key_exchange.py
++++ b/algorithms/math/diffie_hellman_key_exchange.py
+@@ -61,7 +61,7 @@
+     if math.gcd(a, n) != 1:
+         return -1
+     for i in range(1, n):
+-        if pow(a, i) % n == 1:
++        if pow(a, i, n) == 1:
+             return i
+     return -1
+ 
+--- a/algorithms/string/min_distance.py
++++ b/algorithms/string/min_distance.py
+@@ -12,6 +12,7 @@
+ """
+ 
+ from __future__ import annotations
++import functools
+ 
+ 
+ def min_distance(word1: str, word2: str) -> int:
+@@ -31,6 +32,7 @@
+     return len(word1) + len(word2) - 2 * _lcs(word1, word2, len(word1), len(word2))
+ 
+ 
++@functools.lru_cache(maxsize=65536, typed=True)
+ def _lcs(word1: str, word2: str, length1: int, length2: int) -> int:
+     """Compute the length of the longest common subsequence recursively.
+ 

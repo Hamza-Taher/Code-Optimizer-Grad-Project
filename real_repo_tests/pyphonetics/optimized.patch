@@ -1,0 +1,50 @@
+--- a/pyphonetics/phonetics/lein.py
++++ b/pyphonetics/phonetics/lein.py
+@@ -3,6 +3,12 @@
+ 
+ from ..utils import squeeze, translation, check_str, check_empty
+ from .phonetic_algorithm import PhoneticAlgorithm
++
++
++_PHONETICS_RE = re.compile(r'[^A-Z]\s')
++
++
++_PHONETICS_RE2 = re.compile(r'[AEIOUYWH]')
+ 
+ 
+ class Lein(PhoneticAlgorithm):
+@@ -26,18 +32,18 @@
+         check_empty(word)
+ 
+         word = unidecode(word).upper()
+-        word = re.sub(r'[^A-Z]\s', r'', word)
++        word = _PHONETICS_RE.sub(r'', word)
+ 
+         # Keep the 1st letter
+         first, code = word[0], word[1:]
+ 
+         # Drop vowels and Y, W & H
+-        code = re.sub(r'[AEIOUYWH]', r'', code)
++        code = _PHONETICS_RE2.sub(r'', code)
+ 
+         # Drop consecutive duplicates and truncate to 4 chars
+         code = squeeze(code)[0: 4]
+ 
+         # Translations
+-        code = ''.join(self.translations.get(char, char) for char in code)
++        code = ''.join([self.translations.get(char, char) for char in code])
+ 
+         return self.pad(first + code)
+--- a/pyphonetics/phonetics/soundex.py
++++ b/pyphonetics/phonetics/soundex.py
+@@ -29,8 +29,8 @@
+         word = re.sub(r'[^A-Z]', r'', word)
+ 
+         first_letter = word[0]
+-        tail = ''.join(self.translations[char] for char in word
+-                       if self.translations[char] != 'D')
++        tail = ''.join([self.translations[char] for char in word
++                       if self.translations[char] != 'D'])
+ 
+         # Dropping first code's letter if duplicate
+         if len(tail):

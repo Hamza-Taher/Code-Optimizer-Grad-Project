@@ -1,0 +1,11 @@
+--- a/qrcode/image/pure.py
++++ b/qrcode/image/pure.py
+@@ -94,7 +94,7 @@
+     for i in range(1, 15):
+         a, b = (15 - i) * back[3], i * fill[3]
+         if a + b:
+-            rgb = tuple(round((a * back[c] + b * fill[c]) / (a + b)) for c in range(3))
++            rgb = tuple([round((a * back[c] + b * fill[c]) / (a + b)) for c in range(3)])
+         else:
+             rgb = back[:3]
+         yield (*rgb, round((a + b) / 15))

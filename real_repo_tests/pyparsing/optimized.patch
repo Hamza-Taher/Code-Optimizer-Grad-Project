@@ -1,0 +1,11 @@
+--- a/pyparsing/unicode.py
++++ b/pyparsing/unicode.py
+@@ -60,7 +60,7 @@
+                 break
+             for rr in getattr(cc, "_ranges", ()):
+                 ret.extend(range(rr[0], rr[-1] + 1))
+-        return sorted(chr(c) for c in set(ret))
++        return sorted([chr(c) for c in set(ret)])
+ 
+     @_lazyclassproperty
+     def printables(cls) -> str:

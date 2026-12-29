@@ -12,7 +12,7 @@ FORBIDDEN_PATH_RE = re.compile(
     re.I,
 )
 TEST_FILE_RE = re.compile(
-    r"(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.(test|spec|bench)\.[cm]?[jt]sx?$|(^|/)test\.[cm]?[jt]sx?$"
+    r"(^|/)(test_[^/]*|[^/]*_tests?|tests?|conftest)\.py$|\.(test|spec|bench)\.[cm]?[jt]sx?$|(^|/)test\.[cm]?[jt]sx?$"
     r"|(?-i:Tests?\.(java|cs)$)", re.I)
 MAX_FILES_TOUCHED = 5
 

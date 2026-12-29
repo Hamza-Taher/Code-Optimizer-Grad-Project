@@ -1,0 +1,2 @@
+# Keep the saved patches exactly as they are, or "git apply" can fail.
+*.patch -text

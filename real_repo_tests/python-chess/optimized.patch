@@ -1,0 +1,16 @@
+--- a/chess/syzygy.py
++++ b/chess/syzygy.py
+@@ -1,4 +1,5 @@
+ from __future__ import annotations
++import functools
+ 
+ import collections
+ import math
+@@ -396,6 +397,7 @@
+     return all_dependencies(targets, one_king=one_king)
+ 
+ 
++@functools.lru_cache(maxsize=1024, typed=True)
+ def normalize_tablename(name: str, *, mirror: bool = False) -> str:
+     w, b = name.split("v", 1)
+     w = "".join(sorted(w, key=_PCHR.index))

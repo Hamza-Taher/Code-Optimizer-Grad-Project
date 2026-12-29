@@ -459,6 +459,18 @@ def _lookup_edit(c: Context, call: Call, name: str, new: str, certain: bool) -> 
     return node.start_byte, node.end_byte, negate + fast
 
 
+_TEXT_METHOD = (r"(split|trim\w*|char(Code)?At|codePointAt|to(Lower|Upper)Case|substr(ing)?|replace(All)?|startsWith"
+                r"|endsWith|match(All)?|pad(Start|End)|localeCompare)\s*\(")
+
+
+def _is_text(c: Context, name: str, decl) -> bool:
+    """The JavaScript variable is used as a string, or made by a string method."""
+    value = c.value_of(decl)
+    if value is not None and re.search(r"\.(?!split|match)" + _TEXT_METHOD + r"[^()]*\)$", c.text(value)):
+        return True
+    return bool(re.search(rf"(?<![\w.$]){re.escape(name)}\s*\??\.\s*{_TEXT_METHOD}", c.text(c.func)))
+
+
 def list_lookup_to_set(c: Context) -> Edit | None:
     """A list searched again and again inside a loop that does not change it."""
     for name in list(c.by_name):
@@ -468,6 +480,8 @@ def list_lookup_to_set(c: Context) -> Edit | None:
             continue
         certain = c.is_new_list(decl)
         if not certain and not c.is_param(decl) and c.value_of(decl) is None:
+            continue
+        if c.js and _is_text(c, name, decl):
             continue
         if c.js and c.value_of(decl) is not None and not certain and c.value_of(decl).type in {"new_expression", "object"}:
             continue

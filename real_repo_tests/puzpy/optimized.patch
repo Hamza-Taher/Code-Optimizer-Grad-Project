@@ -1,0 +1,16 @@
+--- a/puz.py
++++ b/puz.py
+@@ -1,4 +1,5 @@
+ from __future__ import annotations  # for Python 3.9 and earlier
++import functools
+ 
+ import importlib.metadata
+ import string
+@@ -1020,6 +1021,7 @@
+ 
+ 
+ # helper functions for cksums and scrambling
++@functools.lru_cache(maxsize=1024, typed=True)
+ def data_cksum(data: bytes, cksum: int = 0) -> int:
+     for b in data:
+         # right-shift one with wrap-around
